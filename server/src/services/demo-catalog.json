@@ -1,0 +1,52 @@
+[
+  {
+    "slug": "lavage-auto",
+    "name": "Lavage auto",
+    "category": "car-wash",
+    "description": "Nettoyez la carrosserie, les jantes et l’habitacle selon la formule choisie.",
+    "imageUrl": "/service-images/lavage.jpg",
+    "durationMinutes": 30,
+    "packages": [
+      { "name": "Lavage extérieur", "description": "Un nettoyage ciblé de la carrosserie et des roues.", "priceMad": 60, "durationMinutes": 30, "inclusions": ["Prélavage et lavage de la carrosserie", "Nettoyage des jantes", "Rinçage et séchage"] },
+      { "name": "Intérieur et extérieur", "description": "Retrouvez un habitacle propre et une carrosserie nette.", "priceMad": 110, "durationMinutes": 45, "inclusions": ["Lavage de la carrosserie et des jantes", "Aspiration des sièges et tapis", "Nettoyage des vitres"] },
+      { "name": "Lavage complet avec cire", "description": "Un nettoyage complet avec une finition protectrice.", "priceMad": 175, "durationMinutes": 60, "inclusions": ["Lavage extérieur et nettoyage de l’habitacle", "Application d’une cire de finition", "Nettoyage des plastiques intérieurs"] }
+    ]
+  },
+  {
+    "slug": "vidange-moteur",
+    "name": "Vidange moteur",
+    "category": "oil-change",
+    "description": "Remplacez l’huile moteur et le filtre à huile. Comparez les types d’huile et les références proposées.",
+    "imageUrl": "/service-images/vidange.jpg",
+    "durationMinutes": 45,
+    "packages": [
+      {
+        "name": "Vidange avec huile minérale", "description": "Pour les moteurs compatibles avec une huile minérale.", "priceMad": 260, "durationMinutes": 40,
+        "inclusions": ["Remplacement de l’huile moteur", "Remplacement du filtre à huile", "Contrôle du niveau d’huile"],
+        "oil": { "type": "Huile minérale", "brands": [{ "name": "TotalEnergies", "viscosity": "15W-40", "volumeLitres": 4 }, { "name": "Shell", "viscosity": "15W-40", "volumeLitres": 4 }] }
+      },
+      {
+        "name": "Vidange avec huile semi-synthétique", "description": "Pour les moteurs compatibles avec une huile semi-synthétique.", "priceMad": 340, "durationMinutes": 45,
+        "inclusions": ["Remplacement de l’huile moteur", "Remplacement du filtre à huile", "Vérification des niveaux de liquide"],
+        "oil": { "type": "Huile semi-synthétique", "brands": [{ "name": "Castrol", "viscosity": "10W-40", "volumeLitres": 4 }, { "name": "TotalEnergies", "viscosity": "10W-40", "volumeLitres": 4 }] }
+      },
+      {
+        "name": "Vidange avec huile synthétique", "description": "Pour les moteurs compatibles avec une huile entièrement synthétique.", "priceMad": 450, "durationMinutes": 50,
+        "inclusions": ["Remplacement de l’huile moteur", "Remplacement du filtre à huile", "Contrôle des niveaux et recherche de fuites visibles"],
+        "oil": { "type": "Huile synthétique", "brands": [{ "name": "Shell", "viscosity": "5W-30", "volumeLitres": 4 }, { "name": "Mobil 1", "viscosity": "5W-30", "volumeLitres": 4 }] }
+      }
+    ]
+  },
+  {
+    "slug": "entretien-auto",
+    "name": "Entretien automobile",
+    "category": "maintenance",
+    "description": "Faites contrôler les équipements essentiels du véhicule, du freinage à la climatisation.",
+    "imageUrl": "/service-images/entretien.jpg",
+    "durationMinutes": 60,
+    "packages": [
+      { "name": "Contrôle essentiel", "description": "Une inspection des principaux points de sécurité.", "priceMad": 220, "durationMinutes": 45, "inclusions": ["Contrôle visuel du moteur", "Inspection des pneus et de la pression", "Test des feux et des essuie-glaces"] },
+      { "name": "Entretien complet", "description": "Un contrôle approfondi du véhicule avant un long trajet ou lors de l’entretien courant.", "priceMad": 520, "durationMinutes": 105, "inclusions": ["Contrôles de la formule essentielle", "Inspection des freins", "Test de la batterie", "Vérification de la climatisation et des niveaux"] }
+    ]
+  }
+]
