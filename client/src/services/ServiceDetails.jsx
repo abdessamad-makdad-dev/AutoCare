@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ArrowLeft, Check } from 'lucide-react';
-import { Link, useLocation, useParams } from 'react-router';
+import { Link, useLocation, useParams, useSearchParams } from 'react-router';
 import { serviceCategories } from '../../../shared/services.mjs';
 import { useApiResource } from '../useApiResource.js';
 import { CatalogState, CategoryIcon, ServiceDuration, ServiceImage, catalogCategory, formatPrice } from './presentation.jsx';
@@ -33,7 +33,7 @@ function Formula({ formula, selected, onSelect }) {
   );
 }
 
-function ServiceOffer({ service }) {
+function ServiceOffer({ service, vehicleId }) {
   const [selectedId, setSelectedId] = useState(null);
   const selected = service.packages.find(({ id }) => id === selectedId);
 
@@ -63,6 +63,9 @@ function ServiceOffer({ service }) {
           <div><small>Formule sélectionnée</small><strong>{selected.name}</strong></div>
           <ServiceDuration minutes={selected.durationMinutes} />
           <strong>{formatPrice(selected.priceMad)}</strong>
+          <Link className="button primary" to={`/reserver/${service.id}/${selected.id}${vehicleId ? `?vehicule=${encodeURIComponent(vehicleId)}` : ''}`}>
+            Réserver cette formule
+          </Link>
         </>}
       </div>
     </>
@@ -71,15 +74,20 @@ function ServiceOffer({ service }) {
 
 export function ServiceDetails({ onSessionExpired }) {
   const { id } = useParams();
+  const [params] = useSearchParams();
+  const vehicleId = params.get('vehicule');
   const { state } = useLocation();
   const { data, error, reload } = useApiResource(`services/${encodeURIComponent(id)}`, onSessionExpired);
   const previousCategory = serviceCategories.find((category) => category.id === state?.category)?.id;
-  const returnPath = previousCategory ? `/services?categorie=${encodeURIComponent(previousCategory)}` : '/services';
+  const returnParams = new URLSearchParams();
+  if (previousCategory) returnParams.set('categorie', previousCategory);
+  if (vehicleId) returnParams.set('vehicule', vehicleId);
+  const returnPath = returnParams.size ? `/services?${returnParams}` : '/services';
 
   return (
     <div className="catalog-page">
       <Link className="garage-return" to={returnPath}><ArrowLeft size={17} aria-hidden="true" /> Retour aux services</Link>
-      {data ? <ServiceOffer key={data.service.id} service={data.service} /> : <>
+      {data ? <ServiceOffer key={data.service.id} service={data.service} vehicleId={vehicleId} /> : <>
         <h1 className="catalog-status-title">{error?.status === 404 ? 'Service indisponible' : 'Détail du service'}</h1>
         <CatalogState error={error} reload={reload} loading="Chargement du service…" />
       </>}

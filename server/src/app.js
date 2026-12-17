@@ -3,6 +3,11 @@ import mongoose from 'mongoose';
 import { createAuthRouter } from './auth/routes.js';
 import { createVehicleRouter } from './vehicles/routes.js';
 import { createServiceRouter } from './services/routes.js';
+import { createBookingRouter, createCenterRouter } from './bookings/routes.js';
+import { createManagerBookingRouter } from './bookings/manager-routes.js';
+import { createDashboardRouter } from './dashboard/routes.js';
+import { createNotificationRouter } from './notifications/routes.js';
+import { createAccountRouter } from './account/routes.js';
 
 export function createApp({ allowedOrigins, sessions, secure }) {
   const app = express();
@@ -24,6 +29,12 @@ export function createApp({ allowedOrigins, sessions, secure }) {
   app.use('/api/auth', express.json({ limit: '16kb' }), createAuthRouter({ allowedOrigins, sessions }));
   app.use('/api/vehicles', createVehicleRouter({ allowedOrigins, sessions }));
   app.use('/api/services', createServiceRouter({ allowedOrigins, sessions }));
+  app.use('/api/service-centers', createCenterRouter({ allowedOrigins, sessions }));
+  app.use('/api/bookings', createBookingRouter({ allowedOrigins, sessions }));
+  app.use('/api/manager/bookings', createManagerBookingRouter({ allowedOrigins, sessions }));
+  app.use('/api/dashboard', createDashboardRouter({ allowedOrigins, sessions }));
+  app.use('/api/notifications', createNotificationRouter({ allowedOrigins, sessions }));
+  app.use('/api/account', createAccountRouter({ allowedOrigins, sessions }));
   app.use((error, _request, response, next) => {
     if (response.headersSent) return next(error);
     response.set('Cache-Control', 'no-store');

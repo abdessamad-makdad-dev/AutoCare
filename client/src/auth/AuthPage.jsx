@@ -1,8 +1,10 @@
 import { useState } from 'react';
-import { ArrowRight, ShieldCheck, UserRoundPlus } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CalendarCheck, CircleAlert, ListChecks } from 'lucide-react';
 import { Link } from 'react-router';
 import { authRequest } from './api.js';
 import { Field } from './components.jsx';
+import { EntryLayout } from '../entry/EntryLayout.jsx';
+import hero from '../assets/entry-automotive.jpg';
 
 function validate({ fullName, email, password, confirmation }, registering) {
   const errors = {};
@@ -27,7 +29,7 @@ export function AuthPage({ registering, onAuthenticated }) {
   const [fields, setFields] = useState({});
   const [message, setMessage] = useState('');
   const [pending, setPending] = useState(false);
-  const Icon = registering ? UserRoundPlus : ShieldCheck;
+  const [passwordLength, setPasswordLength] = useState(0);
 
   async function submit(event) {
     event.preventDefault();
@@ -68,42 +70,65 @@ export function AuthPage({ registering, onAuthenticated }) {
 
   function clearField(event) {
     const { name } = event.target;
-    if (fields[name]) setFields({ ...fields, [name]: undefined });
+    if (name === 'password') setPasswordLength(event.target.value.length);
+    if (fields[name] || (name === 'password' && fields.confirmation)) {
+      const remaining = { ...fields, [name]: undefined, ...(name === 'password' && { confirmation: undefined }) };
+      setFields(remaining);
+      if (!Object.values(remaining).some(Boolean)) setMessage('');
+    } else if (!Object.values(fields).some(Boolean)) setMessage('');
   }
 
   return (
-    <section className="card auth-card" aria-labelledby="auth-title">
-      <div className="card-intro">
-        <span className="intro-icon"><Icon size={25} aria-hidden="true" /></span>
-        <h1 id="auth-title">{registering ? 'Créer un compte' : 'Connexion'}</h1>
-        <p>{registering ? 'Renseignez vos informations pour créer votre espace AutoCare.' : 'Connectez-vous à votre espace AutoCare.'}</p>
+    <EntryLayout>
+      <div className="entry-auth">
+        <aside className="entry-auth-story" aria-label="Votre espace AutoCare">
+          <img src={hero} alt="" />
+          <div className="entry-story-copy">
+            <h2>Votre garage,<br />toujours à portée de main.</h2>
+            <ul>
+              <li><CalendarCheck size={19} aria-hidden="true" /> Vos véhicules et rendez-vous au même endroit</li>
+              <li><ListChecks size={19} aria-hidden="true" /> Un suivi à chaque étape de l’entretien</li>
+            </ul>
+          </div>
+        </aside>
+        <section className="entry-auth-panel" aria-labelledby="auth-title">
+          <Link className="entry-back" to="/"><ArrowLeft size={17} aria-hidden="true" /> Retour à l’accueil</Link>
+          <div className="entry-auth-intro">
+            <h1 id="auth-title">{registering ? 'Créer un compte' : 'Connexion'}</h1>
+            <p>{registering ? 'Créez votre espace personnel pour gérer vos véhicules et vos rendez-vous.' : 'Retrouvez votre garage, vos rendez-vous et le suivi de vos prestations.'}</p>
+          </div>
+
+          <form onSubmit={submit} onChange={clearField} noValidate aria-busy={pending}>
+            {registering && <Field name="fullName" label="Nom complet" autoComplete="name" maxLength={100} error={fields.fullName} />}
+            <Field name="email" label="Adresse e-mail" type="email" autoComplete={registering ? 'email' : 'username'} maxLength={254} error={fields.email} />
+            <Field
+              name="password"
+              label="Mot de passe"
+              type="password"
+              autoComplete={registering ? 'new-password' : 'current-password'}
+              hint={registering ? <span className="entry-password-guide">
+                <progress max={12} value={Math.min(passwordLength, 12)} aria-hidden="true" />
+                <span role="status">{passwordLength >= 12 ? 'Longueur minimale atteinte.' : '12 caractères minimum.'}</span>
+              </span> : undefined}
+              maxLength={128}
+              error={fields.password}
+              reveal
+            />
+            {registering && <Field name="confirmation" label="Confirmer le mot de passe" type="password" autoComplete="new-password" maxLength={128} error={fields.confirmation} />}
+            {message && <p className="message-error entry-auth-error" role="alert"><CircleAlert size={18} aria-hidden="true" />{message}</p>}
+            <button className="entry-action entry-action-primary" type="submit" disabled={pending}>
+              {pending ? <span role="status">{registering ? 'Création du compte…' : 'Connexion en cours…'}</span> : <>
+                {registering ? 'Créer mon compte' : 'Se connecter'} <ArrowRight size={19} aria-hidden="true" />
+              </>}
+            </button>
+          </form>
+
+          <p className="entry-auth-switch">
+            {registering ? 'Vous avez déjà un compte ?' : 'Vous n’avez pas encore de compte ?'}{' '}
+            <Link to={registering ? '/connexion' : '/inscription'}>{registering ? 'Se connecter' : 'Créer un compte'}</Link>
+          </p>
+        </section>
       </div>
-
-      <form onSubmit={submit} onChange={clearField} noValidate aria-busy={pending}>
-        {registering && <Field name="fullName" label="Nom complet" autoComplete="name" maxLength={100} error={fields.fullName} />}
-        <Field name="email" label="Adresse e-mail" type="email" autoComplete={registering ? 'email' : 'username'} maxLength={254} error={fields.email} />
-        <Field
-          name="password"
-          label="Mot de passe"
-          type="password"
-          autoComplete={registering ? 'new-password' : 'current-password'}
-          hint={registering ? '12 caractères minimum.' : undefined}
-          maxLength={128}
-          error={fields.password}
-          reveal
-        />
-        {registering && <Field name="confirmation" label="Confirmer le mot de passe" type="password" autoComplete="new-password" maxLength={128} error={fields.confirmation} />}
-        {message && <p className="message-error" role="alert">{message}</p>}
-        <button className="button primary submit" type="submit" disabled={pending}>
-          {pending ? 'Veuillez patienter…' : registering ? 'Créer mon compte' : 'Se connecter'}
-          {!pending && <ArrowRight size={19} aria-hidden="true" />}
-        </button>
-      </form>
-
-      <p className="auth-switch">
-        {registering ? 'Vous avez déjà un compte ?' : 'Vous n’avez pas encore de compte ?'}{' '}
-        <Link to={registering ? '/connexion' : '/inscription'}>{registering ? 'Se connecter' : 'Créer un compte'}</Link>
-      </p>
-    </section>
+    </EntryLayout>
   );
 }

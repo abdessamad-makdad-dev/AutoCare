@@ -23,10 +23,10 @@ export function sessionRequestPolicy({ allowedOrigins, sessions }) {
 }
 
 export async function requireUser(request, response, next) {
-  const { userId, expiresAt } = request.session;
+  const { userId, expiresAt, credentialVersion = 0 } = request.session;
   if (userId && expiresAt > Date.now()) {
     const user = await User.findById(userId);
-    if (user) {
+    if (user && user.credentialVersion === credentialVersion) {
       request.user = user;
       return next();
     }

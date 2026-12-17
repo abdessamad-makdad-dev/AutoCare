@@ -4,6 +4,10 @@ import { createSessionConfig } from './auth/session.js';
 import { User } from './models/user.js';
 import { Vehicle } from './models/vehicle.js';
 import { Service } from './models/service.js';
+import { Booking } from './models/booking.js';
+import { ServiceCenter } from './models/service-center.js';
+import { Notification } from './models/notification.js';
+import { startNotificationDelivery } from './notifications/delivery.js';
 
 const host = '127.0.0.1';
 const port = Number(process.env.API_PORT ?? '3000');
@@ -48,7 +52,7 @@ try {
 
 let sessions;
 try {
-  await Promise.all([User.createIndexes(), Vehicle.createIndexes(), Service.createIndexes()]);
+  await Promise.all([User, Vehicle, Service, ServiceCenter, Booking, Notification].map((model) => model.createIndexes()));
   sessions = await createSessionConfig({ connection: mongoose.connection, secret, secure });
 } catch (error) {
   console.error(`Initialisation du stockage AutoCare impossible (${error.name}).`);
@@ -66,4 +70,5 @@ app.listen(port, host, async (error) => {
   }
 
   console.log(`API AutoCare disponible sur http://${host}:${port}`);
+  startNotificationDelivery();
 });

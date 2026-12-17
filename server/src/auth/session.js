@@ -29,9 +29,10 @@ export async function createSessionConfig({ connection, secret, secure }) {
   };
 }
 
-export async function signIn(request, userId) {
+export async function signIn(request, userId, credentialVersion = 0) {
   await new Promise((resolve, reject) => request.session.regenerate((error) => error ? reject(error) : resolve()));
   request.session.userId = userId.toString();
+  request.session.credentialVersion = credentialVersion;
   request.session.expiresAt = Date.now() + sessionDuration;
   await new Promise((resolve, reject) => request.session.save((error) => error ? reject(error) : resolve()));
 }

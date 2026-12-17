@@ -1,29 +1,11 @@
 import { useState } from 'react';
-import { CarFront, Eye, EyeOff } from 'lucide-react';
-import { Link, NavLink } from 'react-router';
+import { Eye, EyeOff } from 'lucide-react';
+import { Header } from '../layout/Header.jsx';
 
-export function Brand() {
-  return (
-    <Link className="brand" to="/" aria-label="AutoCare, accueil">
-      <span className="brand-icon"><CarFront size={22} aria-hidden="true" /></span>
-      Auto<span>Care</span>
-    </Link>
-  );
-}
-
-export function Layout({ children, signedIn = false }) {
+export function Layout({ children, user, onSignedOut }) {
   return (
     <div className="shell">
-      <header className="site-header">
-        <Brand />
-        {signedIn && (
-          <nav className="site-nav" aria-label="Navigation principale">
-            <NavLink to="/tableau-de-bord">Tableau de bord</NavLink>
-            <NavLink to="/mes-vehicules">Mes véhicules</NavLink>
-            <NavLink to="/services">Services</NavLink>
-          </nav>
-        )}
-      </header>
+      <Header user={user} onSignedOut={onSignedOut} />
       <main className="page">{children}</main>
     </div>
   );

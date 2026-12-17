@@ -26,6 +26,7 @@ function VehicleCard({ vehicle, onDelete }) {
         <div className="vehicle-facts">
           <span className="vehicle-plate">{plate}</span>
           {mileage !== null && <span>{mileageFormatter.format(mileage)} km</span>}
+          <Link to={`/services?vehicule=${encodeURIComponent(id)}`}>Réserver pour ce véhicule</Link>
         </div>
       </div>
       <div className="vehicle-actions">

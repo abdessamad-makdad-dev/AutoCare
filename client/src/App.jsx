@@ -1,15 +1,21 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, Navigate, Outlet, Route, Routes } from 'react-router';
+import { Link, Navigate, Outlet, Route, Routes, useLocation } from 'react-router';
 import { AuthPage } from './auth/AuthPage.jsx';
-import { Dashboard } from './auth/Dashboard.jsx';
+import { Dashboard } from './dashboard/Dashboard.jsx';
 import { authRequest } from './auth/api.js';
 import { Layout } from './auth/components.jsx';
 import { Garage } from './vehicles/Garage.jsx';
 import { AddVehicle, EditVehicle } from './vehicles/VehicleEditor.jsx';
 import { Catalog } from './services/Catalog.jsx';
 import { ServiceDetails } from './services/ServiceDetails.jsx';
+import { BookingFlow } from './bookings/BookingFlow.jsx';
+import { BookingConfirmation, MyBookings } from './bookings/MyBookings.jsx';
+import { ManagerBookingDetails, ManagerBookings } from './bookings/ManagerBookings.jsx';
+import { Account } from './account/Account.jsx';
+import { Welcome } from './entry/Welcome.jsx';
 
 export function App() {
+  const { pathname } = useLocation();
   const [session, setSession] = useState(undefined);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
@@ -36,6 +42,7 @@ export function App() {
   }, [session]);
 
   if (session === undefined) {
+    if (pathname === '/') return <Welcome />;
     return (
       <Layout>
         <div className="card status-card">
@@ -48,32 +55,45 @@ export function App() {
     );
   }
 
-  const landing = session ? '/tableau-de-bord' : '/connexion';
+  const manager = session?.user.role === 'manager';
+  const landing = session ? (manager ? '/gestionnaire' : '/tableau-de-bord') : '/connexion';
 
   return (
-    <Layout signedIn={Boolean(session)}>
-      <Routes>
-        <Route path="/" element={<Navigate to={landing} replace />} />
-        <Route path="/inscription" element={session ? <Navigate to={landing} replace /> : <AuthPage key="register" registering onAuthenticated={setSession} />} />
-        <Route path="/connexion" element={session ? <Navigate to={landing} replace /> : <AuthPage key="login" onAuthenticated={setSession} />} />
-        <Route element={session ? <Outlet /> : <Navigate to="/connexion" replace />}>
+    <Routes>
+      <Route path="/" element={session ? <Navigate to={landing} replace /> : <Welcome />} />
+      <Route path="/inscription" element={session ? <Navigate to={landing} replace /> : <AuthPage key="register" registering onAuthenticated={setSession} />} />
+      <Route path="/connexion" element={session ? <Navigate to={landing} replace /> : <AuthPage key="login" onAuthenticated={setSession} />} />
+      <Route element={<Layout user={session?.user} onSignedOut={signOut}><Outlet /></Layout>}>
+        <Route element={session && !manager ? <Outlet /> : <Navigate to={landing} replace />}>
           <Route path="/tableau-de-bord" element={session && <Dashboard user={session.user} onSignedOut={signOut} />} />
           <Route path="/mes-vehicules" element={<Garage onSessionExpired={signOut} />} />
           <Route path="/mes-vehicules/ajouter" element={<AddVehicle onSessionExpired={signOut} />} />
           <Route path="/mes-vehicules/:id/modifier" element={<EditVehicle onSessionExpired={signOut} />} />
           <Route path="/services" element={<Catalog onSessionExpired={signOut} />} />
           <Route path="/services/:id" element={<ServiceDetails onSessionExpired={signOut} />} />
+          <Route path="/reserver/:serviceId/:packageId" element={<BookingFlow onSessionExpired={signOut} />} />
+          <Route path="/mes-reservations" element={<MyBookings onSessionExpired={signOut} />} />
+          <Route path="/mes-reservations/:id" element={<BookingConfirmation onSessionExpired={signOut} />} />
+        </Route>
+        <Route element={manager ? <Outlet /> : <Navigate to={landing} replace />}>
+          <Route path="/gestionnaire" element={session && <Dashboard user={session.user} onSignedOut={signOut} manager />} />
+          <Route path="/gestionnaire/reservations" element={<ManagerBookings onSessionExpired={signOut} />} />
+          <Route path="/gestionnaire/reservations/:id" element={<ManagerBookingDetails onSessionExpired={signOut} />} />
+        </Route>
+        <Route element={session ? <Outlet /> : <Navigate to="/connexion" replace />}>
+          <Route path="/mon-compte" element={session && <Account key="profile" user={session.user} onSessionChanged={setSession} onSessionExpired={signOut} />} />
+          <Route path="/mon-compte/parametres" element={session && <Account key="settings" user={session.user} onSessionChanged={setSession} onSessionExpired={signOut} settings />} />
         </Route>
         <Route path="*" element={
           <section className="card status-card" aria-labelledby="not-found-title">
             <h1 id="not-found-title">Page introuvable</h1>
             <p>Cette adresse ne correspond à aucune page AutoCare.</p>
             <Link className="button primary" to={landing}>
-              {session ? 'Retour au tableau de bord' : 'Aller à la connexion'}
+              {manager ? 'Retour à l’espace gestionnaire' : session ? 'Retour au tableau de bord' : 'Aller à la connexion'}
             </Link>
           </section>
         } />
-      </Routes>
-    </Layout>
+      </Route>
+    </Routes>
   );
 }

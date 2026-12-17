@@ -6,10 +6,10 @@ import { useApiResource } from '../useApiResource.js';
 import { CatalogState, CategoryIcon, ServiceDuration, ServiceImage, catalogCategory, formatPrice } from './presentation.jsx';
 import './catalog.css';
 
-function ServiceCard({ service, category }) {
+function ServiceCard({ service, category, vehicleId }) {
   return (
     <li>
-      <Link className="catalog-card" to={`/services/${encodeURIComponent(service.slug)}`} state={{ category }}>
+      <Link className="catalog-card" to={`/services/${encodeURIComponent(service.slug)}${vehicleId ? `?vehicule=${encodeURIComponent(vehicleId)}` : ''}`} state={{ category }}>
         <ServiceImage service={service} lazy />
         <div className="catalog-card-content">
           <span className="service-category"><CategoryIcon category={service.category} /> {catalogCategory(service.category)}</span>
@@ -32,12 +32,20 @@ function ServiceCard({ service, category }) {
 
 export function Catalog({ onSessionExpired }) {
   const [params, setParams] = useSearchParams();
+  const vehicleId = params.get('vehicule');
   const category = serviceCategories.find(({ id }) => id === params.get('categorie'))?.id ?? '';
   const path = category ? `services?category=${encodeURIComponent(category)}` : 'services';
   const { data, error, reload } = useApiResource(path, onSessionExpired);
   const services = data?.services.toSorted((left, right) => (
     serviceCategories.findIndex(({ id }) => id === left.category) - serviceCategories.findIndex(({ id }) => id === right.category)
   ));
+
+  function chooseCategory(id) {
+    const next = new URLSearchParams(params);
+    if (id) next.set('categorie', id);
+    else next.delete('categorie');
+    setParams(next);
+  }
 
   return (
     <div className="catalog-page">
@@ -53,7 +61,7 @@ export function Catalog({ onSessionExpired }) {
         <h2 id="available-services">Nos prestations</h2>
         <div className="category-filters" role="group" aria-label="Filtrer par catégorie">
           {[{ id: '', label: 'Toutes' }, ...serviceCategories].map(({ id, label }) => (
-            <button key={id} type="button" aria-pressed={category === id} onClick={() => setParams(id ? { categorie: id } : {})}>
+            <button key={id} type="button" aria-pressed={category === id} onClick={() => chooseCategory(id)}>
               {id && <CategoryIcon category={id} />}{label}
             </button>
           ))}
@@ -62,10 +70,10 @@ export function Catalog({ onSessionExpired }) {
         {!data && <CatalogState error={error} reload={reload} loading="Chargement des prestations…" />}
         {services?.length === 0 && <div className="catalog-state">
           <p role="status">{category ? 'Aucune prestation disponible dans cette catégorie.' : 'Aucune prestation disponible pour le moment.'}</p>
-          {category && <button className="button secondary" onClick={() => setParams({})}>Voir toutes les prestations</button>}
+          {category && <button className="button secondary" onClick={() => chooseCategory('')}>Voir toutes les prestations</button>}
         </div>}
         {services?.length > 0 && <ul className="catalog-grid">
-          {services.map((service) => <ServiceCard key={service.id} service={service} category={category} />)}
+          {services.map((service) => <ServiceCard key={service.id} service={service} category={category} vehicleId={vehicleId} />)}
         </ul>}
       </section>
     </div>

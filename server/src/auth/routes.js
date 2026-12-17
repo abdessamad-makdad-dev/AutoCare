@@ -4,19 +4,20 @@ import { User } from '../models/user.js';
 import { hashPassword, verifyPassword } from './password.js';
 import { signIn } from './session.js';
 import { requireUser, sessionRequestPolicy } from './request-policy.js';
+import { isEmail, normalizeEmail, publicUser } from './identity.js';
 
 const credentialsError = 'Adresse e-mail ou mot de passe incorrect.';
 
 function validate(body, registering) {
   const fullName = typeof body?.fullName === 'string' ? body.fullName.trim() : '';
-  const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '';
+  const email = normalizeEmail(body?.email);
   const password = typeof body?.password === 'string' ? body.password : '';
   const fields = {};
 
   if (registering && (fullName.length < 2 || fullName.length > 100)) {
     fields.fullName = 'Le nom complet doit contenir entre 2 et 100 caractères.';
   }
-  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(email)) {
+  if (!isEmail(email)) {
     fields.email = 'Saisissez une adresse e-mail valide.';
   }
   if (registering && (password.length < 12 || password.length > 128)) {
@@ -26,10 +27,6 @@ function validate(body, registering) {
   }
 
   return { fullName, email, password, fields };
-}
-
-function publicUser(user) {
-  return { id: user.id, fullName: user.fullName, email: user.email };
 }
 
 function limitAttempts(limit, message) {
@@ -66,7 +63,7 @@ export function createAuthRouter({ allowedOrigins, sessions }) {
       });
     }
 
-    await signIn(request, user.id);
+    await signIn(request, user.id, user.credentialVersion);
     response.status(201).json({ user: publicUser(user), expiresAt: request.session.expiresAt });
   });
 
@@ -81,7 +78,7 @@ export function createAuthRouter({ allowedOrigins, sessions }) {
       return response.status(401).json({ message: credentialsError });
     }
 
-    await signIn(request, user.id);
+    await signIn(request, user.id, user.credentialVersion);
     response.json({ user: publicUser(user), expiresAt: request.session.expiresAt });
   });
 
