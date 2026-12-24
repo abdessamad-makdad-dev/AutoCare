@@ -3,6 +3,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { test } from 'node:test';
 import mongoose from 'mongoose';
+import sharp from 'sharp';
 import { createApp } from '../src/app.js';
 import { createSessionConfig } from '../src/auth/session.js';
 import { Vehicle } from '../src/models/vehicle.js';
@@ -54,7 +55,7 @@ test('gestion et isolation des véhicules dans MongoDB', async (t) => {
   await start();
   const owner = await register('proprietaire@example.test');
   const other = await register('autre@example.test');
-  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aPDsAAAAASUVORK5CYII=', 'base64');
+  const png = await sharp({ create: { width: 2, height: 2, channels: 3, background: '#375c96' } }).png().toBuffer();
   const valid = { make: ' Toyota ', model: ' Corolla ', year: 2022, plate: ' ab-123-cd ', mileage: 0, vehicleType: 'Berline', fuelType: 'Hybride', transmission: 'Automatique', photo: `data:image/png;base64,${png.toString('base64')}` };
   const collection = '/api/vehicles';
   let path;
@@ -65,6 +66,10 @@ test('gestion et isolation des véhicules dans MongoDB', async (t) => {
     assert.equal(invalid.status, 400);
     assert.deepEqual(Object.keys((await invalid.json()).fields).sort(), ['make', 'mileage', 'model', 'photo', 'plate', 'year']);
     assert.equal((await send(collection, { method: 'POST', cookie: owner.cookie, body: { ...valid, owner: other.id } })).status, 400);
+    const truncated = `data:image/png;base64,${png.subarray(0, 20).toString('base64')}`;
+    const invalidImage = await send(collection, { method: 'POST', cookie: owner.cookie, body: { ...valid, photo: truncated } });
+    assert.equal(invalidImage.status, 400);
+    assert.ok((await invalidImage.json()).fields.photo);
 
     const response = await send(collection, { method: 'POST', cookie: owner.cookie, body: valid });
     assert.equal(response.status, 201);

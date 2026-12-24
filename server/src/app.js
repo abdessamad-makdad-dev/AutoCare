@@ -1,5 +1,6 @@
 import express from 'express';
 import mongoose from 'mongoose';
+import { configuredOrigins } from './app-origin.js';
 import { createAuthRouter } from './auth/routes.js';
 import { createVehicleRouter } from './vehicles/routes.js';
 import { createServiceRouter } from './services/routes.js';
@@ -8,12 +9,21 @@ import { createManagerBookingRouter } from './bookings/manager-routes.js';
 import { createDashboardRouter } from './dashboard/routes.js';
 import { createNotificationRouter } from './notifications/routes.js';
 import { createAccountRouter } from './account/routes.js';
+import { createAdminRouter } from './admin/routes.js';
+import { createAdminDocumentsRouter, createDocumentVerificationRouter, createPartyDocumentsRouter } from './documents/routes.js';
+import { createCenterIdentityRouter } from './documents/center-identity-routes.js';
 
-export function createApp({ allowedOrigins, sessions, secure }) {
+export function createApp({ allowedOrigins, sessions, secure, bookingNow }) {
   const app = express();
 
   app.disable('x-powered-by');
   if (secure) app.set('trust proxy', 'loopback');
+  const origin = configuredOrigins(allowedOrigins.values().next().value, secure).values().next().value;
+  app.use((_request, response, next) => {
+    response.set('X-Content-Type-Options', 'nosniff');
+    response.set('X-Frame-Options', 'DENY');
+    next();
+  });
 
   app.get('/api/health', async (_request, response) => {
     response.set('Cache-Control', 'no-store');
@@ -31,10 +41,17 @@ export function createApp({ allowedOrigins, sessions, secure }) {
   app.use('/api/services', createServiceRouter({ allowedOrigins, sessions }));
   app.use('/api/service-centers', createCenterRouter({ allowedOrigins, sessions }));
   app.use('/api/bookings', createBookingRouter({ allowedOrigins, sessions }));
-  app.use('/api/manager/bookings', createManagerBookingRouter({ allowedOrigins, sessions }));
+  app.use('/api/manager/bookings', createManagerBookingRouter({ allowedOrigins, sessions, now: bookingNow }));
   app.use('/api/dashboard', createDashboardRouter({ allowedOrigins, sessions }));
   app.use('/api/notifications', createNotificationRouter({ allowedOrigins, sessions }));
   app.use('/api/account', createAccountRouter({ allowedOrigins, sessions }));
+  const documentConfig = { allowedOrigins, sessions, origin };
+  app.use('/api/documents/client', createPartyDocumentsRouter(documentConfig, 'client'));
+  app.use('/api/documents/manager', createPartyDocumentsRouter(documentConfig, 'manager'));
+  app.use('/api/documents/verify', createDocumentVerificationRouter());
+  app.use('/api/admin/documents', createAdminDocumentsRouter(documentConfig));
+  app.use('/api/admin/center-identities', createCenterIdentityRouter(documentConfig));
+  app.use('/api/admin', createAdminRouter({ allowedOrigins, sessions }));
   app.use((error, _request, response, next) => {
     if (response.headersSent) return next(error);
     response.set('Cache-Control', 'no-store');

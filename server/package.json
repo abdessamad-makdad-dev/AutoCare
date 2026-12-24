@@ -9,6 +9,7 @@
     "seed:services": "node --env-file-if-exists=.env src/services/seed.js",
     "seed:centers": "node --env-file-if-exists=.env src/bookings/seed.js",
     "seed:manager": "node --env-file-if-exists=.env src/bookings/seed-manager.js",
+    "bootstrap:admin": "node --env-file-if-exists=.env src/admin/bootstrap.js",
     "test": "node --env-file-if-exists=.env --test"
   },
   "dependencies": {
@@ -16,6 +17,9 @@
     "express": "^5.2.1",
     "express-rate-limit": "^8.7.6",
     "express-session": "^1.19.0",
-    "mongoose": "^9.0.0"
+    "mongoose": "^9.0.0",
+    "pdfkit": "^0.21.0",
+    "qrcode": "^1.5.4",
+    "sharp": "^0.35.6"
   }
 }

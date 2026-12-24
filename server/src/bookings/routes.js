@@ -1,5 +1,6 @@
 import express, { Router } from 'express';
-import { requireUser, sessionRequestPolicy } from '../auth/request-policy.js';
+import { vehicleDisplayName } from '../../../shared/vehicles.mjs';
+import { requireRole, requireUser, sessionRequestPolicy } from '../auth/request-policy.js';
 import { Booking } from '../models/booking.js';
 import { Service } from '../models/service.js';
 import { ServiceCenter } from '../models/service-center.js';
@@ -13,6 +14,7 @@ const requestIdPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const bookingFields = new Set(['vehicleId', 'serviceId', 'packageId', 'centerId', 'startsAt', 'requestId', 'expectedPriceMad']);
 const missingFormula = { message: 'Cette formule n’est plus disponible.' };
 const missingCenter = { message: 'Ce centre ne propose pas cette prestation.' };
+const changedCenter = { message: 'Les paramètres du centre ont changé. Consultez de nouveau ses créneaux.', code: 'slot_unavailable' };
 const unavailable = { message: 'Ce créneau n’est plus disponible. Choisissez un autre horaire.', code: 'slot_unavailable' };
 
 function isId(value) {
@@ -83,10 +85,7 @@ function sendReplay(response, booking, body, timestamp) {
 export function createBookingRouter(config) {
   const router = Router();
   router.use(config.sessions.middleware, requireUser, sessionRequestPolicy(config));
-  router.use((request, response, next) => {
-    if (request.user.managedCenter) return response.status(403).json({ message: 'Utilisez l’espace de votre centre.' });
-    next();
-  });
+  router.use(requireRole('client'));
   router.use(express.json({ limit: '16kb' }));
 
   router.get('/', async (request, response) => {
@@ -140,6 +139,9 @@ export function createBookingRouter(config) {
     if (!slot || timestamp <= Date.now()) return response.status(409).json(unavailable);
 
     for (let lane = 1; lane <= center.capacity; lane += 1) {
+      if (!await ServiceCenter.exists({ ...matchingCenter(service, centerId), updatedAt: center.updatedAt ?? { $exists: false } })) {
+        return response.status(409).json(changedCenter);
+      }
       try {
         const changedAt = new Date();
         const booking = await Booking.create({
@@ -147,7 +149,7 @@ export function createBookingRouter(config) {
           statusHistory: [confirmationEvent({ owner, changedAt, actorName: request.user.fullName })],
           notificationOutbox: [{ status: 'confirmed', changedAt }],
           durationMinutes: formula.durationMinutes, priceMad: formula.priceMad, demoPricing: service.demoPricing, demoCenter: center.demo,
-          vehicleName: `${vehicle.make} ${vehicle.model}`, vehiclePlate: vehicle.plate, serviceName: service.name, packageName: formula.name,
+          vehicleName: vehicleDisplayName(vehicle.make, vehicle.model), vehiclePlate: vehicle.plate, serviceName: service.name, packageName: formula.name,
           centerName: center.name, centerCity: center.city, centerAddress: center.address,
         });
         await deliverBookingNotifications(booking._id);

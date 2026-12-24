@@ -13,6 +13,7 @@
     "seed:services": "npm run seed:services --workspace server",
     "seed:centers": "npm run seed:centers --workspace server",
     "seed:manager": "npm run seed:manager --workspace server --",
+    "bootstrap:admin": "npm run bootstrap:admin --workspace server",
     "preview": "npm run preview --workspace client",
     "start": "npm run start --workspace server"
   }

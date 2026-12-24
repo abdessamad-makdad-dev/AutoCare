@@ -4,6 +4,13 @@ import { useApiResource } from '../useApiResource.js';
 import { CatalogState, formatPrice } from '../services/presentation.jsx';
 import { BookingSummary, slotTime } from './BookingSummary.jsx';
 import { BookingTimeline, bookingStatusLabel } from './BookingTimeline.jsx';
+import { BookingDocumentPanel } from '../documents/DocumentDetails.jsx';
+
+const pickupMessages = {
+  completed: 'Le centre vous avertira dès que vous pourrez récupérer votre véhicule.',
+  ready_for_pickup: 'Vous pouvez récupérer votre véhicule au centre indiqué ci-dessous.',
+  vehicle_returned: 'La remise du véhicule a été enregistrée par le centre.',
+};
 
 export function BookingCards({ bookings, basePath }) {
   return (
@@ -44,15 +51,21 @@ export function MyBookings({ onSessionExpired }) {
 export function BookingConfirmation({ onSessionExpired }) {
   const { id } = useParams();
   const { data, error, reload } = useApiResource(`bookings/${encodeURIComponent(id)}`, onSessionExpired);
+  const booking = data?.booking;
+  const pickupMessage = pickupMessages[booking?.status];
   return (
     <div className="booking-page">
       <Link className="garage-return" to="/mes-reservations"><ArrowLeft size={17} aria-hidden="true" /> Retour à mes réservations</Link>
-      {data ? <section className="card booking-panel booking-confirmation" aria-labelledby="confirmation-title">
+      {booking ? <section className="card booking-panel booking-confirmation" aria-labelledby="confirmation-title">
         <span className="intro-icon"><CalendarCheck size={27} aria-hidden="true" /></span>
-        <h1 id="confirmation-title">{data.booking.status === 'confirmed' ? 'Réservation confirmée' : 'Détail de la réservation'}</h1>
-        <p className="booking-reference">Référence <strong>{data.booking.id.toUpperCase()}</strong></p>
-        <BookingSummary booking={data.booking} />
-        <BookingTimeline booking={data.booking} />
+        <h1 id="confirmation-title">
+          {pickupMessage || booking.status === 'confirmed' ? bookingStatusLabel(booking.status) : 'Détail de la réservation'}
+        </h1>
+        <p className="booking-reference">Référence <strong>{booking.id.toUpperCase()}</strong></p>
+        {pickupMessage && <p className="vehicle-notice">{pickupMessage}</p>}
+        <BookingSummary booking={booking} />
+        <BookingTimeline booking={booking} />
+        {booking.status === 'vehicle_returned' && <BookingDocumentPanel bookingId={booking.id} role="client" onSessionExpired={onSessionExpired} />}
         <div className="booking-actions"><Link className="button primary" to="/mes-reservations">Voir mes réservations</Link></div>
       </section> : <>
         <h1>{error?.status === 404 ? 'Réservation introuvable' : 'Votre réservation'}</h1>

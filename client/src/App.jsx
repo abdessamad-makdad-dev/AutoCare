@@ -13,6 +13,10 @@ import { BookingConfirmation, MyBookings } from './bookings/MyBookings.jsx';
 import { ManagerBookingDetails, ManagerBookings } from './bookings/ManagerBookings.jsx';
 import { Account } from './account/Account.jsx';
 import { Welcome } from './entry/Welcome.jsx';
+import { AdminCenters, AdminDashboard, AdminManagers } from './admin/Administration.jsx';
+import { ActivateManager } from './admin/ActivateManager.jsx';
+import { AdminCenterIdentity, AdminDocumentDetail, AdminDocuments } from './admin/AdminDocuments.jsx';
+import { VerifyDocument } from './documents/DocumentDetails.jsx';
 
 export function App() {
   const { pathname } = useLocation();
@@ -41,6 +45,10 @@ export function App() {
     return () => window.clearTimeout(timer);
   }, [session]);
 
+  if (pathname.startsWith('/verification/')) {
+    return <Routes><Route path="/verification/:token" element={<VerifyDocument />} /></Routes>;
+  }
+
   if (session === undefined) {
     if (pathname === '/') return <Welcome />;
     return (
@@ -56,15 +64,17 @@ export function App() {
   }
 
   const manager = session?.user.role === 'manager';
-  const landing = session ? (manager ? '/gestionnaire' : '/tableau-de-bord') : '/connexion';
+  const admin = session?.user.role === 'admin';
+  const landing = admin ? '/administration' : manager ? '/gestionnaire' : session ? '/tableau-de-bord' : '/connexion';
 
   return (
     <Routes>
       <Route path="/" element={session ? <Navigate to={landing} replace /> : <Welcome />} />
       <Route path="/inscription" element={session ? <Navigate to={landing} replace /> : <AuthPage key="register" registering onAuthenticated={setSession} />} />
       <Route path="/connexion" element={session ? <Navigate to={landing} replace /> : <AuthPage key="login" onAuthenticated={setSession} />} />
+      <Route path="/activer-gestionnaire" element={<ActivateManager />} />
       <Route element={<Layout user={session?.user} onSignedOut={signOut}><Outlet /></Layout>}>
-        <Route element={session && !manager ? <Outlet /> : <Navigate to={landing} replace />}>
+        <Route element={session && !manager && !admin ? <Outlet /> : <Navigate to={landing} replace />}>
           <Route path="/tableau-de-bord" element={session && <Dashboard user={session.user} onSignedOut={signOut} />} />
           <Route path="/mes-vehicules" element={<Garage onSessionExpired={signOut} />} />
           <Route path="/mes-vehicules/ajouter" element={<AddVehicle onSessionExpired={signOut} />} />
@@ -74,6 +84,14 @@ export function App() {
           <Route path="/reserver/:serviceId/:packageId" element={<BookingFlow onSessionExpired={signOut} />} />
           <Route path="/mes-reservations" element={<MyBookings onSessionExpired={signOut} />} />
           <Route path="/mes-reservations/:id" element={<BookingConfirmation onSessionExpired={signOut} />} />
+        </Route>
+        <Route element={admin ? <Outlet /> : <Navigate to={landing} replace />}>
+          <Route path="/administration" element={<AdminDashboard onSessionExpired={signOut} />} />
+          <Route path="/administration/centres" element={<AdminCenters onSessionExpired={signOut} />} />
+          <Route path="/administration/centres/:id/identite" element={<AdminCenterIdentity onSessionExpired={signOut} />} />
+          <Route path="/administration/gestionnaires" element={<AdminManagers onSessionExpired={signOut} />} />
+          <Route path="/administration/documents" element={<AdminDocuments onSessionExpired={signOut} />} />
+          <Route path="/administration/documents/:id" element={<AdminDocumentDetail onSessionExpired={signOut} />} />
         </Route>
         <Route element={manager ? <Outlet /> : <Navigate to={landing} replace />}>
           <Route path="/gestionnaire" element={session && <Dashboard user={session.user} onSignedOut={signOut} manager />} />
@@ -89,7 +107,7 @@ export function App() {
             <h1 id="not-found-title">Page introuvable</h1>
             <p>Cette adresse ne correspond à aucune page AutoCare.</p>
             <Link className="button primary" to={landing}>
-              {manager ? 'Retour à l’espace gestionnaire' : session ? 'Retour au tableau de bord' : 'Aller à la connexion'}
+              {admin ? 'Retour à l’administration' : manager ? 'Retour à l’espace gestionnaire' : session ? 'Retour au tableau de bord' : 'Aller à la connexion'}
             </Link>
           </section>
         } />

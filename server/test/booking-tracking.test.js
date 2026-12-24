@@ -18,22 +18,26 @@ import { flushNotificationOutbox } from '../src/notifications/delivery.js';
 test('suivi des prestations et autorisation par centre', async (t) => {
   const uri = process.env.TEST_MONGODB_URI || process.env.MONGODB_URI;
   assert.ok(uri, 'Configurez TEST_MONGODB_URI ou MONGODB_URI.');
-  await mongoose.connect(uri, { dbName: `autocare_tracking_${randomUUID().replaceAll('-', '')}`, serverSelectionTimeoutMS: 5000 });
+  const dbName = `autocare_tracking_${randomUUID().replaceAll('-', '')}`;
+  await mongoose.connect(uri, { dbName, serverSelectionTimeoutMS: 5000 });
 
   const origin = 'http://127.0.0.1:5173';
   const secret = randomBytes(32).toString('hex');
   let server;
   let base;
+  let trackingTime;
   t.after(async () => {
     try {
       if (server?.listening) await new Promise((resolve) => server.close(resolve));
+      assert.equal(mongoose.connection.name, dbName);
       await mongoose.connection.dropDatabase();
     } finally { await mongoose.disconnect(); }
   });
 
   async function start() {
     const sessions = await createSessionConfig({ connection: mongoose.connection, secret, secure: false });
-    server = createApp({ allowedOrigins: new Set([origin]), sessions, secure: false }).listen(0, '127.0.0.1');
+    server = createApp({ allowedOrigins: new Set([origin]), sessions, secure: false, bookingNow: () => trackingTime ?? Date.now() })
+      .listen(0, '127.0.0.1');
     await once(server, 'listening');
     base = `http://127.0.0.1:${server.address().port}/api`;
   }
@@ -168,6 +172,23 @@ test('suivi des prestations et autorisation par centre', async (t) => {
     assert.equal((await send(`manager/bookings/${legacy.id}`, { cookie: managerCookie })).status, 404);
   });
 
+  await t.test('suivi bloqué avant le jour local, disponible le jour même avant l’heure prévue', async () => {
+    const scheduled = Date.parse(booking.startsAt);
+    trackingTime = scheduled - 86_400_000;
+    const before = await send(managerPath, { cookie: managerCookie });
+    assert.equal((await before.json()).beforeBookingDay, true);
+    const declined = await change(managerCookie, 'vehicle_received');
+    assert.equal(declined.status, 409);
+    assert.equal((await declined.json()).code, 'before_booking_day');
+    const unchanged = await Booking.findById(booking.id);
+    assert.deepEqual(unchanged.statusHistory.map(({ status }) => status), ['confirmed']);
+    assert.equal(await Notification.countDocuments({ booking: booking.id, type: 'vehicle_received' }), 0);
+
+    trackingTime = scheduled - 30 * 60_000;
+    const available = await send(managerPath, { cookie: managerCookie });
+    assert.equal((await available.json()).beforeBookingDay, undefined);
+  });
+
   await t.test('transition autorisée, identité du gestionnaire et validation stricte', async () => {
     assert.equal((await change(managerCookie, 'in_progress')).status, 409);
     assert.equal((await change(managerCookie, 'inconnu')).status, 400);
@@ -179,6 +200,11 @@ test('suivi des prestations et autorisation par centre', async (t) => {
     assert.equal(detail.status, 'vehicle_received');
     assert.equal(detail.statusHistory[1].actorId, manager.id);
     assert.equal(detail.statusHistory[1].actorName, 'Gestionnaire de démonstration');
+    assert.equal(Date.parse(detail.statusHistory[1].changedAt), trackingTime);
+    assert.ok(trackingTime < Date.parse(booking.startsAt));
+    trackingTime -= 1;
+    assert.equal((await change(managerCookie, 'in_progress')).status, 409);
+    trackingTime += 1;
     assert.equal((await change(managerCookie, 'confirmed')).status, 409);
     const ownerDetail = (await (await send(ownerPath, { cookie: owner.cookie })).json()).booking;
     assert.equal(ownerDetail.status, 'vehicle_received');
@@ -233,5 +259,135 @@ test('suivi des prestations et autorisation par centre', async (t) => {
     assert.equal(await Notification.countDocuments({ booking: legacy.id, type: 'in_progress' }), 0);
     const another = await reserve(center.id);
     assert.equal(await Notification.countDocuments({ booking: another.id, type: 'confirmed' }), 0);
+  });
+
+  await t.test('la restitution respecte le rôle, le centre et les étapes', async () => {
+    for (const status of ['ready_for_pickup', 'vehicle_returned']) {
+      assert.equal((await change(owner.cookie, status)).status, 403);
+      assert.equal((await change(otherManagerCookie, status)).status, 404);
+      assert.equal((await change(undefined, status)).status, 401);
+    }
+    assert.equal((await change(managerCookie, 'vehicle_returned')).status, 409);
+    const legacyPath = `manager/bookings/${legacy.id}`;
+    assert.equal((await change(otherManagerCookie, 'ready_for_pickup', legacyPath)).status, 409);
+    const forged = await send(`${managerPath}/status`, {
+      cookie: managerCookie, method: 'PATCH', body: { status: 'ready_for_pickup', changedAt: '2000-01-01T10:00:00Z' },
+    });
+    assert.equal(forged.status, 400);
+    assert.equal((await Booking.findById(booking.id)).status, 'completed');
+  });
+
+  await t.test('véhicule prêt, audit unique et avis privé relivré après une panne', async () => {
+    const previous = (await (await send(managerPath, { cookie: managerCookie })).json()).booking.statusHistory;
+    const write = t.mock.method(Notification, 'bulkWrite', async () => { throw new Error('Simulation indisponibilité avis de récupération'); });
+    let attempts;
+    try { attempts = await Promise.all([change(managerCookie, 'ready_for_pickup'), change(managerCookie, 'ready_for_pickup')]); }
+    finally { write.mock.restore(); }
+    assert.deepEqual(attempts.map(({ status }) => status), [200, 200]);
+    const [first, second] = await Promise.all(attempts.map((response) => response.json()));
+    assert.deepEqual(first, second);
+    assert.equal(first.booking.status, 'ready_for_pickup');
+    assert.equal(first.booking.returnedAt, undefined);
+    assert.deepEqual(first.booking.statusHistory.slice(0, -1), previous);
+    const event = first.booking.statusHistory.at(-1);
+    assert.equal(event.status, 'ready_for_pickup');
+    assert.equal(event.actorId, manager.id);
+    assert.equal(event.actorRole, 'manager');
+    assert.ok(event.actorName);
+    assert.equal(Date.parse(event.changedAt), trackingTime);
+    const pending = await Booking.findById(booking.id).select('+notificationOutbox');
+    assert.deepEqual(pending.notificationOutbox.map(({ status }) => status), ['ready_for_pickup']);
+    assert.equal(await Notification.countDocuments({ booking: booking.id, type: 'ready_for_pickup' }), 0);
+
+    await Promise.all([flushNotificationOutbox(), flushNotificationOutbox()]);
+    const ready = (await inbox(owner.cookie)).notifications.find(({ type }) => type === 'ready_for_pickup');
+    assert.equal(ready.bookingId, booking.id);
+    assert.equal(ready.title, 'Votre véhicule est prêt !');
+    assert.ok(ready.message.includes(center.name));
+    assert.ok(!ready.message.includes(vehicle.plate));
+    assert.equal(ready.createdAt, event.changedAt);
+    for (const cookie of [managerCookie, otherManagerCookie, stranger.cookie]) {
+      assert.ok(!(await inbox(cookie)).notifications.some(({ type }) => type === 'ready_for_pickup'));
+      assert.equal((await mark(cookie, `${ready.id}/read`)).status, 404);
+    }
+    const read = (await (await mark(owner.cookie, `${ready.id}/read`)).json()).notification;
+    assert.ok(read.readAt);
+    const replay = await change(managerCookie, 'ready_for_pickup');
+    assert.equal(replay.status, 200);
+    assert.deepEqual(await replay.json(), first);
+    const stored = await Notification.find({ booking: booking.id, type: 'ready_for_pickup' });
+    assert.equal(stored.length, 1);
+    assert.equal(stored[0].recipient.toString(), owner.user.id);
+    assert.equal(stored[0].readAt.toISOString(), read.readAt);
+    assert.equal((await Booking.findById(booking.id).select('+notificationOutbox')).notificationOutbox.length, 0);
+
+    const clientDashboard = await (await send('dashboard', { cookie: owner.cookie })).json();
+    assert.deepEqual(clientDashboard.readyForPickup.map(({ id }) => id), [booking.id]);
+    const managerDashboard = await (await send('dashboard', { cookie: managerCookie })).json();
+    assert.deepEqual([managerDashboard.counts.completed, managerDashboard.counts.readyForPickup, managerDashboard.counts.returned], [1, 1, 0]);
+  });
+
+  await t.test('restitution finale, date et gestionnaire conservés en concurrence', async () => {
+    await ServiceCenter.updateOne({ _id: center.id }, { $set: { active: false } });
+    try {
+      assert.equal((await change(managerCookie, 'vehicle_returned')).status, 403);
+      assert.equal((await change(managerCookie, 'ready_for_pickup')).status, 403);
+      assert.equal((await (await send(managerPath, { cookie: managerCookie })).json()).readOnly, true);
+    } finally {
+      await ServiceCenter.updateOne({ _id: center.id }, { $set: { active: true } });
+    }
+
+    const coworker = await createDemoManager(center.slug, 'coworker@example.test');
+    const coworkerCookie = await signInManager(coworker);
+    const before = (await (await send(managerPath, { cookie: managerCookie })).json()).booking.statusHistory;
+    const results = await Promise.all([
+      change(managerCookie, 'vehicle_returned'), change(coworkerCookie, 'vehicle_returned'),
+    ]);
+    assert.deepEqual(results.map(({ status }) => status), [200, 200]);
+    const [first, second] = await Promise.all(results.map((response) => response.json()));
+    assert.deepEqual(first, second);
+    const returned = first.booking;
+    assert.equal(returned.status, 'vehicle_returned');
+    assert.deepEqual(returned.statusHistory.slice(0, -1), before);
+    const event = returned.statusHistory.at(-1);
+    assert.equal(event.status, 'vehicle_returned');
+    assert.ok([manager.id, coworker.id].includes(event.actorId));
+    assert.equal(event.actorRole, 'manager');
+    assert.equal(returned.returnedAt, event.changedAt);
+    assert.equal(Date.parse(returned.returnedAt), trackingTime);
+    assert.equal(await Notification.countDocuments({ booking: booking.id, type: 'vehicle_returned' }), 0);
+    assert.equal((await change(coworkerCookie, 'ready_for_pickup')).status, 409);
+    assert.equal((await change(managerCookie, 'completed')).status, 409);
+    const replay = await change(managerCookie, 'vehicle_returned');
+    assert.equal(replay.status, 200);
+    assert.deepEqual((await replay.json()).booking, returned);
+
+    const clientDetail = (await (await send(ownerPath, { cookie: owner.cookie })).json()).booking;
+    assert.equal(clientDetail.status, 'vehicle_returned');
+    assert.equal(clientDetail.returnedAt, returned.returnedAt);
+    assert.equal(clientDetail.statusHistory.at(-1).actorId, undefined);
+    assert.equal(clientDetail.statusHistory.at(-1).actorName, undefined);
+    const clientDashboard = await (await send('dashboard', { cookie: owner.cookie })).json();
+    assert.deepEqual(clientDashboard.readyForPickup, []);
+    assert.ok(clientDashboard.recent.some(({ id, status }) => id === booking.id && status === 'vehicle_returned'));
+    const managerDashboard = await (await send('dashboard', { cookie: managerCookie })).json();
+    assert.deepEqual([managerDashboard.counts.completed, managerDashboard.counts.readyForPickup, managerDashboard.counts.returned], [1, 0, 1]);
+    assert.equal((await (await send('dashboard', { cookie: otherManagerCookie })).json()).counts.returned, 0);
+  });
+
+  await t.test('une ancienne prestation terminée reste restituable sans modifier les dates connues', async () => {
+    const oldBooking = await reserve(otherCenter.id, 12);
+    const previous = await Booking.findById(oldBooking.id);
+    await Booking.updateOne({ _id: oldBooking.id }, { $set: { status: 'completed' }, $unset: { statusHistory: 1 } });
+    const path = `manager/bookings/${oldBooking.id}`;
+    assert.equal((await change(otherManagerCookie, 'ready_for_pickup', path)).status, 200);
+    const response = await change(otherManagerCookie, 'vehicle_returned', path);
+    assert.equal(response.status, 200);
+    const { booking: returned } = await response.json();
+    assert.deepEqual(returned.statusHistory.map(({ status }) => status), ['confirmed', 'ready_for_pickup', 'vehicle_returned']);
+    assert.equal(returned.statusHistory[0].changedAt, previous.createdAt.toISOString());
+    assert.equal(returned.statusHistory[0].actorId, owner.user.id);
+    assert.equal(returned.statusHistory.at(-1).actorId, otherManager.id);
+    assert.ok(returned.returnedAt);
   });
 });

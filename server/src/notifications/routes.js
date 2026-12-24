@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { roleOf } from '../auth/identity.js';
 import { requireUser, sessionRequestPolicy } from '../auth/request-policy.js';
 import { Notification } from '../models/notification.js';
 import { ServiceCenter } from '../models/service-center.js';
@@ -11,8 +12,9 @@ export function createNotificationRouter(config) {
   const router = Router();
   router.use(config.sessions.middleware, requireUser, sessionRequestPolicy(config));
   router.use(async (request, response, next) => {
-    const managerCenter = request.user.managedCenter ?? null;
-    if (managerCenter && !await ServiceCenter.exists({ _id: managerCenter, active: true })) {
+    const manager = roleOf(request.user) === 'manager';
+    const managerCenter = manager ? request.user.managedCenter : null;
+    if (manager && (!managerCenter || !await ServiceCenter.exists({ _id: managerCenter }))) {
       return response.status(403).json({ message: 'Votre centre n’est pas disponible.' });
     }
     request.notificationScope = { recipient: request.user._id, managerCenter };

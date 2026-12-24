@@ -1,4 +1,6 @@
 import { bookingStages } from '../../../shared/booking-status.mjs';
+import { storedVehicleDisplayName } from '../../../shared/vehicles.mjs';
+import { managerAccounts } from '../auth/identity.js';
 import { Booking } from '../models/booking.js';
 import { Notification } from '../models/notification.js';
 import { ServiceCenter } from '../models/service-center.js';
@@ -10,6 +12,7 @@ const messages = {
   in_progress: (booking) => `La prestation « ${booking.serviceName} » a commencé pour votre ${booking.vehicleName}.`,
   quality_check: (booking) => `Votre ${booking.vehicleName} est en cours de contrôle qualité.`,
   completed: (booking) => `La prestation « ${booking.serviceName} » est terminée pour votre ${booking.vehicleName}.`,
+  ready_for_pickup: (booking) => `Votre véhicule est prêt à être récupéré auprès du centre ${booking.centerName}.`,
 };
 
 async function deliverEvent(booking, event) {
@@ -18,13 +21,20 @@ async function deliverEvent(booking, event) {
     booking: booking._id, type: status, eventKey: `${booking._id}:${status}`, createdAt: changedAt,
   };
   const preference = status === 'confirmed' ? 'booking' : 'tracking';
-  const ownerReceives = await User.exists({ _id: booking.owner, [`notificationPreferences.${preference}`]: { $ne: false } });
+  const pickup = status === 'ready_for_pickup';
+  const ownerReceives = await User.exists({
+    _id: booking.owner, ...(!pickup && { [`notificationPreferences.${preference}`]: { $ne: false } }),
+  });
   const destinations = ownerReceives ? [{
     ...shared, recipient: booking.owner, managerCenter: null,
-    title: bookingStages.find((stage) => stage.status === status).label, message: messages[status](booking),
+    title: pickup ? 'Votre véhicule est prêt !' : bookingStages.find((stage) => stage.status === status).label,
+    message: messages[status](booking),
   }] : [];
   if (status === 'confirmed' && await ServiceCenter.exists({ _id: booking.center, active: true })) {
-    const managers = await User.find({ managedCenter: booking.center, createdAt: { $lte: changedAt }, 'notificationPreferences.booking': { $ne: false } }).select('_id').lean();
+    const managers = await User.find({
+      ...managerAccounts, managedCenter: booking.center, active: { $ne: false }, activationRequired: { $ne: true },
+      createdAt: { $lte: changedAt }, 'notificationPreferences.booking': { $ne: false },
+    }).select('_id').lean();
     for (const manager of managers) {
       destinations.push({ ...shared, recipient: manager._id, managerCenter: booking.center,
         title: 'Nouvelle réservation', message: `${booking.serviceName} · ${booking.vehicleName} (${booking.vehiclePlate}).` });
@@ -42,7 +52,9 @@ export async function deliverBookingNotifications(id) {
   try {
     const booking = await Booking.findById(id)
       .select('owner center vehicleName vehiclePlate serviceName centerName +notificationOutbox').lean();
-    for (const event of booking?.notificationOutbox ?? []) await deliverEvent(booking, event);
+    if (!booking?.notificationOutbox?.length) return;
+    const delivery = { ...booking, vehicleName: storedVehicleDisplayName(booking.vehicleName) };
+    for (const event of booking.notificationOutbox) await deliverEvent(delivery, event);
   } catch (error) {
     console.error(`Distribution différée des notifications (${error.name}).`);
   }

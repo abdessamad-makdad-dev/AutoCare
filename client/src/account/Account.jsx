@@ -56,11 +56,12 @@ export function Account({ user, onSessionChanged, onSessionExpired, settings = f
   const { data, error, reload } = useApiResource('account', onSessionExpired);
   const [savedPreferences, setSavedPreferences] = useState(null);
   const manager = user.role === 'manager';
+  const admin = user.role === 'admin';
   const shared = { onSessionExpired };
   const preferences = savedPreferences ?? data?.profile.preferences;
   return (
     <div className="account-page">
-      <div className="account-heading"><h1>Mon compte</h1><p>{manager ? 'Espace gestionnaire' : 'Espace client'}</p></div>
+      <div className="account-heading"><h1>Mon compte</h1><p>{admin ? 'Espace administrateur' : manager ? 'Espace gestionnaire' : 'Espace client'}</p></div>
       <nav className="account-tabs" aria-label="Navigation du compte">
         <NavLink to="/mon-compte" end>Mon profil</NavLink><NavLink to="/mon-compte/parametres">Paramètres du compte</NavLink>
       </nav>
@@ -82,7 +83,7 @@ export function Account({ user, onSessionChanged, onSessionExpired, settings = f
           {manager ? <section className="account-card account-context">
             <h2><span><Building2 size={19} aria-hidden="true" /></span>Centre affecté</h2>
             {data.profile.center ? <><strong>{data.profile.center.name}</strong><p>{data.profile.center.city}{data.profile.center.active ? '' : ' · Inactif'}</p></> : <p>Aucun centre disponible.</p>}
-          </section> : <section className="account-card account-context">
+          </section> : !admin && <section className="account-card account-context">
             <h2><span><UserRound size={19} aria-hidden="true" /></span>Mes véhicules</h2>
             <Link className="button secondary" to="/mes-vehicules">Ouvrir mon garage <ArrowRight size={17} aria-hidden="true" /></Link>
           </section>}
@@ -104,15 +105,16 @@ export function Account({ user, onSessionChanged, onSessionExpired, settings = f
               <label className="account-check"><input type="checkbox" name="confirmAction" required /> Je confirme la fermeture des autres sessions.</label>
             </>}
           </AccountForm>
-          <AccountForm {...shared} title="Préférences de notifications" icon={Bell} endpoint="preferences" label="Enregistrer les préférences"
+          {!admin && <AccountForm {...shared} title="Préférences de notifications" icon={Bell} endpoint="preferences" label="Enregistrer les préférences"
             prepare={(values) => ({ booking: values.has('booking'), ...(!manager && { tracking: values.has('tracking') }) })}
             onSaved={(result) => setSavedPreferences(result.preferences)}>
             {() => <>
               <label className="account-check"><input type="checkbox" name="booking" defaultChecked={preferences.booking} /> {manager ? 'Nouvelles réservations du centre' : 'Confirmations de réservation'}</label>
               {!manager && <label className="account-check"><input type="checkbox" name="tracking" defaultChecked={preferences.tracking} /> Changements de statut des prestations</label>}
-              <p className="hint">Ces préférences s’appliquent aux prochaines notifications dans AutoCare.</p>
+              <p className="hint">{manager ? 'Ces préférences s’appliquent aux prochaines notifications dans AutoCare.'
+                : 'L’avis de récupération du véhicule reste actif avec ces réglages.'}</p>
             </>}
-          </AccountForm>
+          </AccountForm>}
         </div>
       )}
     </div>

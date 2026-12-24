@@ -1,3 +1,4 @@
+import sharp from 'sharp';
 import { fuelTypes, maximumMileage, maximumPhotoBytes, maximumVehicleYear, minimumVehicleYear, transmissions, vehicleTypes } from '../../../shared/vehicles.mjs';
 
 const requiredText = { make: ['La marque', 60], model: ['Le modèle', 80] };
@@ -8,7 +9,7 @@ const optionalOptions = {
 };
 const acceptedFields = new Set([...Object.keys(requiredText), ...Object.keys(optionalOptions), 'plate', 'year', 'mileage', 'photo']);
 
-function decodePhoto(photo) {
+async function decodePhoto(photo) {
   const match = typeof photo === 'string' && /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/]+={0,2})$/.exec(photo);
   if (!match) return null;
 
@@ -21,10 +22,19 @@ function decodePhoto(photo) {
     'image/png': data.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex')),
     'image/webp': data.toString('ascii', 0, 4) === 'RIFF' && data.toString('ascii', 8, 12) === 'WEBP',
   };
-  return matchesSignature[type] ? { photoType: type, photoData: data } : null;
+  if (!matchesSignature[type]) return null;
+  try {
+    const image = sharp(data, { limitInputPixels: 24_000_000, failOn: 'warning' });
+    const { format, pages = 1 } = await image.metadata();
+    if (`image/${format}` !== type || pages !== 1) return null;
+    await image.stats();
+    return { photoType: type, photoData: data };
+  } catch {
+    return null;
+  }
 }
 
-export function validateVehicle(body, partial) {
+export async function validateVehicle(body, partial) {
   if (!body || typeof body !== 'object' || Array.isArray(body) || !Object.keys(body).length) {
     return { message: 'Renseignez les informations du véhicule.' };
   }
@@ -71,8 +81,8 @@ export function validateVehicle(body, partial) {
   }
 
   if (Object.hasOwn(body, 'photo')) {
-    const photo = body.photo === null ? { photoType: null, photoData: null } : decodePhoto(body.photo);
-    if (!photo) fields.photo = 'Choisissez une photo JPEG, PNG ou WebP de 1 Mo maximum.';
+    const photo = body.photo === null ? { photoType: null, photoData: null } : await decodePhoto(body.photo);
+    if (!photo) fields.photo = 'Choisissez une photo JPEG, PNG ou WebP fixe de 1 Mo et 24 mégapixels maximum.';
     else Object.assign(values, photo);
   }
 

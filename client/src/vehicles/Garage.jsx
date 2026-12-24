@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { vehicleDisplayName } from '../../../shared/vehicles.mjs';
 import { ArrowUpRight, CarFront, Pencil, Plus, Trash2 } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { apiRequest } from '../api.js';
@@ -10,7 +11,7 @@ const mileageFormatter = new Intl.NumberFormat('fr-FR');
 
 function VehicleCard({ vehicle, onDelete }) {
   const { id, make, model, year, plate, mileage, vehicleType, fuelType, transmission, photoUrl } = vehicle;
-  const name = `${make} ${model}`;
+  const name = vehicleDisplayName(make, model);
   const [failedPhoto, setFailedPhoto] = useState(null);
 
   return (
@@ -74,7 +75,7 @@ function DeleteVehicleDialog({ vehicle, onCancel, onDeleted, onSessionExpired })
     }}>
       <span className="intro-icon delete-mark"><Trash2 size={23} aria-hidden="true" /></span>
       <h2 id="delete-title">Supprimer ce véhicule ?</h2>
-      <p>{vehicle.make} {vehicle.model} ({vehicle.plate}) sera retiré de votre garage.</p>
+      <p>{vehicleDisplayName(vehicle.make, vehicle.model)} ({vehicle.plate}) sera retiré de votre garage.</p>
       {error && <p className="message-error" role="alert">{error}</p>}
       <div className="vehicle-form-actions">
         <button className="button secondary" type="button" onClick={onCancel} disabled={pending} autoFocus>Annuler</button>
