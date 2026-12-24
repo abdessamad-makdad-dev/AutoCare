@@ -111,7 +111,8 @@ export function Account({ user, onSessionChanged, onSessionExpired, settings = f
             {() => <>
               <label className="account-check"><input type="checkbox" name="booking" defaultChecked={preferences.booking} /> {manager ? 'Nouvelles réservations du centre' : 'Confirmations de réservation'}</label>
               {!manager && <label className="account-check"><input type="checkbox" name="tracking" defaultChecked={preferences.tracking} /> Changements de statut des prestations</label>}
-              <p className="hint">Ces préférences s’appliquent aux prochaines notifications dans AutoCare.</p>
+              <p className="hint">{manager ? 'Ces préférences s’appliquent aux prochaines notifications dans AutoCare.'
+                : 'L’avis de récupération du véhicule reste actif avec ces réglages.'}</p>
             </>}
           </AccountForm>}
         </div>

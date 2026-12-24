@@ -9,7 +9,8 @@ const clientLinks = [
   ['/tableau-de-bord', 'Tableau de bord'], ['/mes-vehicules', 'Mes véhicules'], ['/services', 'Services'], ['/mes-reservations', 'Mes réservations'],
 ];
 const managerLinks = [['/gestionnaire', 'Tableau du centre'], ['/gestionnaire/reservations', 'Réservations']];
-const adminLinks = [['/administration', 'Administration'], ['/administration/centres', 'Centres'], ['/administration/gestionnaires', 'Gestionnaires']];
+const adminLinks = [['/administration', 'Administration'], ['/administration/centres', 'Centres'],
+  ['/administration/gestionnaires', 'Gestionnaires'], ['/administration/documents', 'Documents']];
 
 export function Brand() {
   return <Link className="brand" to="/" aria-label="AutoCare, accueil">

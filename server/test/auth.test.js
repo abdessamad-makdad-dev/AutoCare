@@ -15,6 +15,7 @@ test('authentification avec MongoDB', async (t) => {
 
   const secret = randomBytes(32).toString('hex');
   const webOrigin = 'http://127.0.0.1:5173';
+  const productionOrigin = 'https://autocare.example.org';
   const email = 'integration@example.test';
   const password = randomBytes(18).toString('hex');
   let listener;
@@ -32,13 +33,13 @@ test('authentification avec MongoDB', async (t) => {
 
   async function startApi(secure = false) {
     const sessions = await createSessionConfig({ connection: mongoose.connection, secret, secure });
-    const app = createApp({ allowedOrigins: new Set([webOrigin]), sessions, secure });
+    const app = createApp({ allowedOrigins: new Set([secure ? productionOrigin : webOrigin]), sessions, secure });
     listener = app.listen(0, '127.0.0.1');
     await once(listener, 'listening');
     base = `http://127.0.0.1:${listener.address().port}/api/auth`;
   }
 
-  function send(route, { body, session, origin = webOrigin, includeHeader = true, https = false } = {}) {
+  function send(route, { body, session, includeHeader = true, https = false, origin = https ? productionOrigin : webOrigin } = {}) {
     const headers = { Origin: origin };
     if (session) headers.Cookie = session;
     if (https) headers['X-Forwarded-Proto'] = 'https';
@@ -52,7 +53,11 @@ test('authentification avec MongoDB', async (t) => {
   await startApi();
 
   await t.test('route privée sans session et protections d’origine', async () => {
-    assert.equal((await send('me')).status, 401);
+    const signedOut = await send('me');
+    assert.equal(signedOut.status, 401);
+    assert.equal(signedOut.headers.get('x-frame-options'), 'DENY');
+    assert.equal(signedOut.headers.get('x-content-type-options'), 'nosniff');
+    assert.equal(signedOut.headers.get('cross-origin-resource-policy'), 'same-origin');
     assert.equal((await send('login', { body: {}, includeHeader: false })).status, 403);
     const response = await send('login', { body: {}, origin: 'https://other.example.test' });
     assert.equal(response.status, 403);

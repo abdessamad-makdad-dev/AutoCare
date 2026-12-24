@@ -78,6 +78,7 @@ export function AdminCenters({ onSessionExpired }) {
                   ))}</ul> : 'Aucun'}</td>
                   <td><div className="admin-row-actions">
                     <button type="button" className="button secondary" onClick={() => setDialog({ center: item })}>Modifier</button>
+                    <Link className="button secondary" to={`/administration/centres/${item.id}/identite`}>Identité</Link>
                     <button type="button" className="button secondary" onClick={() => setDialog({ center: item, toggle: true })}>{item.active ? 'Désactiver' : 'Réactiver'}</button>
                   </div></td>
                 </tr>

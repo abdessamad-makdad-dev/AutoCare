@@ -38,7 +38,7 @@ export function createVehicleRouter({ allowedOrigins, sessions }) {
   });
 
   router.post('/', async (request, response) => {
-    const { values, ...error } = validateVehicle(request.body, false);
+    const { values, ...error } = await validateVehicle(request.body, false);
     if (!values) return response.status(400).json(error);
 
     const vehicle = await Vehicle.create({ ...values, owner: request.user._id });
@@ -61,7 +61,7 @@ export function createVehicleRouter({ allowedOrigins, sessions }) {
   });
 
   router.patch('/:id', async (request, response) => {
-    const { values, ...error } = validateVehicle(request.body, true);
+    const { values, ...error } = await validateVehicle(request.body, true);
     if (!values) return response.status(400).json(error);
 
     const vehicle = await Vehicle.findOneAndUpdate(scopedVehicle(request), { $set: values }, {

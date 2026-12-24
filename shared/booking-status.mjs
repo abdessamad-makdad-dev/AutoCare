@@ -4,6 +4,8 @@ export const bookingStages = [
   { status: 'in_progress', label: 'Prestation en cours' },
   { status: 'quality_check', label: 'Contrôle qualité' },
   { status: 'completed', label: 'Prestation terminée' },
+  { status: 'ready_for_pickup', label: 'Véhicule prêt à récupérer' },
+  { status: 'vehicle_returned', label: 'Véhicule restitué' },
 ];
 
 export function nextBookingStage(status) {

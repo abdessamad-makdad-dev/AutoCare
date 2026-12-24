@@ -1,19 +1,28 @@
 # AutoCare
 
-AutoCare utilise React et Vite dans `client/`, Express et Mongoose dans `server/`, et les workspaces npm à la racine.
+AutoCare est une application de réservation et de suivi de prestations automobiles utilisée en local. Le client gère son garage et ses rendez-vous. Le gestionnaire suit les réservations de son centre jusqu’à la restitution et prépare le bon. L’administrateur gère les centres, leurs gestionnaires et la consultation des bons.
+
+| Dossier | Architecture |
+| --- | --- |
+| `client/` | React, React Router et Vite |
+| `server/` | Node.js, Express, sessions côté serveur, MongoDB et Mongoose |
+| `shared/` | Formats et règles communs au client et au serveur |
+| `docs/` | Documentation historique du Sprint 1 |
+
+Les applications sont des workspaces npm. Le navigateur et l’API partagent une origine grâce au proxy `/api`.
 
 ## Démarrage local
 
-Prérequis : Node.js 22.13 ou plus récent, npm et une instance MongoDB accessible.
+Installez Node.js 22.13 ou plus récent, npm et MongoDB. Sur Windows avec Docker Desktop, le projet prévoit MongoDB 8 sur le port local `27018`.
 
-Depuis la racine du projet, installez les dépendances et créez le fichier de configuration s’il manque.
+Depuis la racine du projet :
 
 ```powershell
 npm.cmd ci
 if (-not (Test-Path server/.env)) { Copy-Item server/.env.example server/.env }
 ```
 
-Si `SESSION_SECRET` est vide, générez une valeur avec la commande suivante et renseignez-la dans `server/.env`. Gardez la même valeur entre deux redémarrages pour conserver les sessions existantes.
+Si `SESSION_SECRET` est vide, générez une valeur locale et reportez-la dans `server/.env`. Conservez-la entre deux démarrages pour que les sessions restent valides.
 
 ```powershell
 node -p "require('node:crypto').randomBytes(32).toString('hex')"
@@ -21,71 +30,59 @@ node -p "require('node:crypto').randomBytes(32).toString('hex')"
 
 ### MongoDB
 
-Sur ce poste, l’instance locale écoute sur `127.0.0.1:27183`. Si elle est arrêtée, relancez-la avec son répertoire de données existant depuis la racine du projet.
+Démarrez le conteneur existant.
 
 ```powershell
-& .\.local\mongodb\mongod.exe --bind_ip 127.0.0.1 --port 27183 --dbpath .local/mongodb/data --logpath .local/mongodb/mongo.log --logappend
-```
-
-Le binaire et ses données sont locaux à ce poste. Sur une autre machine, démarrez une instance MongoDB installée localement ou utilisez Docker avec un volume nommé.
-
-```powershell
-docker run -d --name autocare-mongo --restart unless-stopped -p 127.0.0.1:27017:27017 -v autocare-mongo:/data/db mongo:8.0
-```
-
-Ajustez `MONGODB_URI` dans `server/.env` au port choisi. Pour Atlas, utilisez l’URI réelle fournie par Atlas avec un utilisateur de base autorisé et l’accès réseau configuré. Le compte MongoDB doit pouvoir créer les index sur les collections d’utilisateurs et de sessions. Les variables dans `server/.env` restent locales.
-
-### MongoDB avec Docker
-
-AutoCare utilise MongoDB dans un conteneur Docker.
-
-Configuration locale actuelle :
-
-- Conteneur : mongodb-server
-- Port hôte : 27018
-- Base de données : autocare
-- Volume persistant : mongodb_data
-
-Démarrer le conteneur existant :
-
-```cmd
 docker start mongodb-server
-```
-
-Vérifier son fonctionnement :
-
-```cmd
 docker ps
 ```
 
-Configurer le fichier `server/.env` :
+Sur une installation dépourvue de ce conteneur, créez-le avec un volume persistant.
 
-```env
-MONGODB_URI=mongodb://127.0.0.1:27018/autocare
+```powershell
+docker run -d --name mongodb-server --restart unless-stopped -p 127.0.0.1:27018:27017 -v mongodb_data:/data/db mongo:8.0
 ```
 
-La base de données est conservée dans le volume
-Docker `mongodb_data`.
+Vérifiez les paramètres de `server/.env`. Pour une autre instance MongoDB, adaptez l’URI. Le compte MongoDB doit pouvoir créer les index de l’application.
 
-Le fichier `.env`, les mots de passe et les
-sauvegardes MongoDB ne doivent pas être publiés.
+```dotenv
+MONGODB_URI=mongodb://127.0.0.1:27018/autocare
+API_PORT=3000
+```
 
-L'ancienne instance MongoDB locale sur le port
-27183 n'est plus utilisée par la configuration
-principale du projet.
+Gardez le fichier `server/.env`, les identifiants et les sauvegardes MongoDB en dehors de Git.
 
-### Lancement de l’application
+### API, interface et premier administrateur
 
-Lancez ensuite les deux commandes dans des terminaux distincts :
+Initialisez les données de démonstration et le premier administrateur depuis un terminal interactif.
+
+```powershell
+npm.cmd run seed:services
+npm.cmd run seed:centers
+npm.cmd run bootstrap:admin
+```
+
+La commande d’initialisation demande une adresse inédite et une confirmation du mot de passe avec écho masqué. Elle refuse une seconde initialisation.
+
+Créez ensuite deux terminaux.
 
 ```powershell
 npm.cmd run dev:server
+```
+
+```powershell
 npm.cmd run dev:client
 ```
 
 Ouvrez `http://127.0.0.1:5173`. Vite relaie les requêtes `/api` vers Express sur le port `3000`, configurable via `API_PORT`.
 
-L’accueil public est accessible à `/`. **Commencer** et **Créer un compte** ouvrent `/inscription`. **Se connecter** ouvre `/connexion`. Une session active mène directement au tableau de bord de son rôle.
+| Rôle | Point d’entrée | Parcours |
+| --- | --- | --- |
+| Client | `/inscription`, puis `/tableau-de-bord` | Profil, garage, réservations, notifications, suivi et signature de son bon |
+| Gestionnaire | `/connexion`, puis `/gestionnaire` | Réservations du centre affecté, suivi, restitution, préparation et signature du bon |
+| Administrateur | `/connexion`, puis `/administration` | Centres, gestionnaires, identité documentaire, consultation des bons et journal des accès |
+
+L’inscription publique crée un compte client. Créez les gestionnaires depuis **Administration → Gestionnaires** et transmettez le lien d’activation par un canal privé. Il expire après 24 heures et sert une seule fois. Une réaffectation ou une désactivation révoque les sessions précédentes du gestionnaire. Un centre désactivé est retiré des nouvelles réservations. Son historique reste consultable selon les droits existants.
 
 ## Authentification
 
@@ -98,7 +95,7 @@ L’accueil public est accessible à `/`. **Commencer** et **Créer un compte** 
 
 Les formulaires sont accessibles sur `/inscription` et `/connexion`. La page `/tableau-de-bord` utilise la session vérifiée par l’API. Les sessions durent huit heures. Le cookie est `HttpOnly` et `SameSite=Lax`. Les requêtes POST utilisent JSON et l’en-tête `X-AutoCare-Request: 1`. Le client et l’API partagent la même origine. L’API refuse les requêtes POST provenant d’une origine différente de celles configurées. Les limites d’inscription et de connexion sont distinctes. Chacune autorise huit requêtes par IP et par période de 15 minutes pour le processus Express.
 
-En production, définissez `NODE_ENV=production` et `APP_ORIGIN` avec l’origine HTTPS exacte de l’application. Le proxy HTTPS doit servir `client/dist` avec un repli vers `index.html` pour les routes React et transmettre `/api` à Express sur l’interface de boucle locale. Le proxy doit remplacer `X-Forwarded-Proto` par le protocole réel et `X-Forwarded-For` par l’adresse du client. Le cookie de production utilise l’attribut `Secure`.
+Le cookie de production utilise l’attribut `Secure`. Les paramètres du serveur HTTP et du proxy sont décrits dans [QR Code et futur hébergement](#qr-code-et-futur-hébergement).
 
 ## Gestion des véhicules
 
@@ -159,29 +156,21 @@ Cette version couvre la création et la consultation. Les jours fériés, l’an
 
 ## Suivi des prestations
 
-Le suivi est disponible dans **Mes réservations**. La fiche `/mes-reservations/:id` présente le récapitulatif, le statut actuel et les étapes horodatées. Le client propriétaire peut consulter la fiche. L’espace `/gestionnaire/reservations` est réservé aux comptes affectés à un centre actif et permet de faire avancer ses réservations.
+Le client consulte le récapitulatif et les étapes horodatées dans **Mes réservations**. Le gestionnaire n’accède qu’aux réservations de son centre. Un centre désactivé reste en lecture seule.
 
-Le cycle est `confirmed` → `vehicle_received` → `in_progress` → `quality_check` → `completed`. Une mise à jour enregistre le statut et son événement d’historique dans la même écriture MongoDB. Deux demandes concurrentes pour la même transition produisent un seul événement. Pour une réservation antérieure au suivi, l’heure de création sert d’heure de confirmation et l’événement est conservé dans le journal à la première transition.
+Le cycle est `confirmed` → `vehicle_received` → `in_progress` → `quality_check` → `completed` → `ready_for_pickup` → `vehicle_returned`. Le suivi peut commencer le jour du rendez-vous dans le fuseau `Africa/Casablanca`, y compris avant l’heure prévue le même jour. Le report de rendez-vous n’est pas géré. Les dates déjà enregistrées sont conservées.
 
-| Route protégée du gestionnaire           | Rôle                                                                                                                   |
-| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/manager/bookings`              | Liste les réservations du centre affecté au compte.                                                                    |
-| `GET /api/manager/bookings/:id`          | Affiche une réservation du centre et son historique avec les acteurs.                                                  |
-| `PATCH /api/manager/bookings/:id/status` | Accepte uniquement `{"status":"étape_suivante"}`. Renvoie `409` si la transition est invalide ou a déjà été effectuée. |
+Le statut et son événement d’historique sont écrits ensemble. Le passage à **Véhicule prêt à récupérer** produit un avis privé pour le client, même si les avis ordinaires de suivi sont désactivés. La remise effective se confirme dans une modale. Une répétition de l’une de ces deux actions renvoie le résultat déjà enregistré tant que la réservation est à l’étape demandée.
 
-### Démonstration avec deux sessions
+| Route gestionnaire | Rôle |
+| --- | --- |
+| `GET /api/manager/bookings` | Liste les réservations du centre affecté. |
+| `GET /api/manager/bookings/:id` | Affiche la réservation et l’historique de ses acteurs. |
+| `PATCH /api/manager/bookings/:id/status` | Reçoit uniquement `{"status":"étape_suivante"}`. Renvoie `409` pour une transition interdite ou prématurée. |
 
-1. Initialisez le catalogue et les centres de démonstration, puis créez le gestionnaire dans le terminal local. Le script génère un mot de passe et l’affiche une seule fois. Utilisez une adresse inédite. Un compte existant conserve ses droits.
+Pour la démonstration, utilisez des profils de navigateur distincts pour l’administrateur, le gestionnaire et le client. Réservez un créneau **du jour** avec une disponibilité restante. Le gestionnaire pourra alors avancer jusqu’à la restitution.
 
-   ```powershell
-   npm.cmd run seed:services
-   npm.cmd run seed:centers
-   npm.cmd run seed:manager -- casablanca-centre-demo responsable@example.test
-   ```
-
-2. Dans une première fenêtre, connectez-vous comme client, ajoutez un véhicule si nécessaire, puis réservez une prestation à **AutoCare Casablanca Centre**. Gardez la fiche de réservation ouverte.
-3. Dans une fenêtre privée, connectez-vous avec les identifiants générés. Ouvrez la réservation dans **Réservations du centre** et passez à **Véhicule réceptionné**.
-4. Actualisez la fiche côté client. La nouvelle étape apparaît dans la timeline avec sa date et son heure. L’espace gestionnaire affiche le nom de l’acteur. Son API expose aussi l’identifiant journalisé.
+Pour les seules données de développement, `npm.cmd run seed:manager -- casablanca-centre-demo responsable@example.test` reste disponible. Il demande le mot de passe avec écho masqué dans un terminal interactif.
 
 ## Tableaux de bord et notifications
 
@@ -209,16 +198,39 @@ La cloche du header ouvre les notifications depuis les pages de l’espace conne
 | `PATCH /api/account/password`    | Change le mot de passe avec `currentPassword` et `newPassword`.                                             |
 | `PATCH /api/account/preferences` | Enregistre les préférences de notifications `booking` et, pour un client, `tracking`.                       |
 
-Le changement d’e-mail ou de mot de passe renouvelle la session courante et révoque les autres sessions. La nouvelle adresse devient immédiatement l’identifiant de connexion et reste non vérifiée. Les préférences contrôlent la distribution des prochaines notifications. Celles déjà reçues restent consultables.
+Le changement d’e-mail ou de mot de passe renouvelle la session courante et révoque les autres sessions. La nouvelle adresse devient immédiatement l’identifiant de connexion et reste non vérifiée. Les préférences contrôlent les avis ordinaires à venir. L’avis de récupération reste actif. Les avis déjà reçus restent consultables.
 
 Pour tester, ouvrez **Mon profil** depuis l’avatar, enregistrez un nouveau nom puis vérifiez sa mise à jour dans le menu et le tableau de bord. Ouvrez ensuite **Paramètres du compte** pour essayer les préférences ou le changement de mot de passe. Répétez le parcours avec un compte gestionnaire de démonstration pour consulter le centre affecté. Pour tester la cloche, suivez la démonstration de réservation dans la section précédente.
+
+## Bons, signatures et vérification
+
+Après restitution, le gestionnaire ouvre le détail de la réservation et prépare le bon. Le contenu et la révision de l’identité du centre sont figés dès cette étape. Le gestionnaire et le client consultent la même version, tracent chacun leur signature et confirment leur accord. Les dates, comptes et empreintes de contenu sont conservés. La seconde signature archive les octets du PDF final. Une évolution du logo, du cachet ou de la configuration QR ne modifie pas les PDF finalisés.
+
+- **Client et gestionnaire** · Le détail de la réservation permet de consulter, signer pour son rôle et télécharger le bon autorisé.
+- **Administration → Centres → Identité** · Renseignez les coordonnées, l’identifiant professionnel vérifié, le logo ou le cachet autorisé. Les fichiers PNG et JPEG sont limités à 256 Ko et un million de pixels. Les images sont stockées en privé et les révisions sont journalisées.
+- **Administration → Documents** · Filtrez par centre, référence, date ou état. Ouvrez le détail, consultez les validations et téléchargez le PDF. La liste, la consultation et le téléchargement sont journalisés.
+- **Démonstration** · Un centre de démonstration affiche **DOCUMENT DE DÉMONSTRATION** sur le bon et n’autorise pas le cachet. Un prix indicatif de démonstration est signalé séparément.
+- **Vérification** · Le QR ouvre une page contenant la référence, l’émetteur, la date, l’état et l’intégrité du bon. Le contrôle anonyme n’expose ni client, ni immatriculation, ni signatures et ne fournit aucun téléchargement. La comparaison d’un PDF se fait dans le navigateur sans envoi de fichier.
+
+Les bons documentent une prestation et une remise. Les signatures dessinées et l’empreinte SHA-256 servent à la traçabilité technique. Une facture fiscale, une preuve de paiement ou une signature qualifiée relève d’un autre dispositif. Les images sont privées au niveau applicatif. Un déploiement réel devra aussi sécuriser MongoDB, ses sauvegardes et les comptes d’exploitation.
+
+### QR Code et futur hébergement
+
+En développement, sans `APP_ORIGIN`, les nouveaux QR pointent vers `http://127.0.0.1:5173`. Sur un téléphone externe, cette adresse désigne le téléphone lui-même. Pour la démonstration locale, ouvrez le lien sur le poste qui héberge l’application.
+
+Pour un futur hébergement, configurez **`APP_ORIGIN`** côté serveur comme l’origine HTTPS publique de l’interface, sans chemin ni barre finale, par exemple `https://autocare.example.org`. Cet exemple est une valeur de configuration illustrative. Sous `NODE_ENV=production`, l’API exige un nom de domaine et refuse notamment les adresses IP, les noms locaux et HTTP. Cette origine sert à la liste d’origines autorisées et aux nouveaux QR. Les en-têtes reçus de la requête ne choisissent pas l’origine du QR.
+
+Servez le build et `/api` sous cette même origine et configurez le retour vers `index.html` pour `/verification/:token`. Conservez Express derrière le proxy local de confiance et faites remplacer par le proxy les en-têtes `X-Forwarded-For`, `X-Forwarded-Host` et `X-Forwarded-Proto` reçus du client. Configurez le serveur statique pour transmettre `Content-Security-Policy: frame-ancestors 'none'` et `X-Frame-Options: DENY`, comme Vite en développement et prévisualisation. Le build seul ne configure pas le serveur HTTP.
+
+Un bon émis conserve son lien de vérification. Les anciens PDF locaux restent donc inchangés et leur QR garde la limitation de l’adresse locale. Les QR des bons émis après un futur hébergement utiliseront l’origine publique configurée. AutoCare fonctionne actuellement en local.
 
 ## Vérification
 
 ```powershell
 Invoke-RestMethod http://127.0.0.1:5173/api/health
+$env:TEST_MONGODB_URI = 'mongodb://127.0.0.1:27018/'
 npm.cmd test --workspace server
 npm.cmd run build
 ```
 
-Les tests d’intégration utilisent `TEST_MONGODB_URI` si elle est définie, sinon `MONGODB_URI`. Ils créent et suppriment une base isolée dédiée aux tests. La compilation génère `client/dist/`. Pour la prévisualiser, laissez l’API tourner et lancez `npm.cmd run preview`.
+Les suites créent et nettoient des bases MongoDB isolées à noms générés. Les données de la base `autocare` ne servent pas de données de test. Le build génère `client/dist/`. `npm.cmd run preview` permet de le prévisualiser localement avec l’API démarrée.

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { vehicleDisplayName } from '../../../shared/vehicles.mjs';
 import { ArrowLeft, ArrowRight, Check, MapPin } from 'lucide-react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { apiRequest } from '../api.js';
@@ -20,7 +21,7 @@ function CenterStep({ centers, vehicles, centerId, vehicleId, selectCenter, sele
         <label htmlFor="booking-vehicle">Véhicule</label>
         <select id="booking-vehicle" value={vehicleId} onChange={({ target }) => selectVehicle(target.value)}>
           <option value="">Choisir dans mon garage</option>
-          {vehicles.map(({ id, make, model, plate }) => <option key={id} value={id}>{make} {model} · {plate}</option>)}
+          {vehicles.map(({ id, make, model, plate }) => <option key={id} value={id}>{vehicleDisplayName(make, model)} · {plate}</option>)}
         </select>
       </div>}
 
@@ -119,7 +120,7 @@ function Flow({ service, formula, centers, dateRange, vehicles, preferredVehicle
 
   const steps = ['Centre', 'Créneau', 'Récapitulatif'];
   const summary = step === 2 && {
-    ...selection, vehicleName: `${vehicle.make} ${vehicle.model}`, vehiclePlate: vehicle.plate,
+    ...selection, vehicleName: vehicleDisplayName(vehicle.make, vehicle.model), vehiclePlate: vehicle.plate,
     serviceName: service.name, packageName: formula.name, centerName: center.name, centerAddress: center.address, centerCity: center.city, demoCenter: center.demo,
   };
 

@@ -15,6 +15,8 @@ import { Account } from './account/Account.jsx';
 import { Welcome } from './entry/Welcome.jsx';
 import { AdminCenters, AdminDashboard, AdminManagers } from './admin/Administration.jsx';
 import { ActivateManager } from './admin/ActivateManager.jsx';
+import { AdminCenterIdentity, AdminDocumentDetail, AdminDocuments } from './admin/AdminDocuments.jsx';
+import { VerifyDocument } from './documents/DocumentDetails.jsx';
 
 export function App() {
   const { pathname } = useLocation();
@@ -42,6 +44,10 @@ export function App() {
     const timer = window.setTimeout(() => setSession(null), remaining);
     return () => window.clearTimeout(timer);
   }, [session]);
+
+  if (pathname.startsWith('/verification/')) {
+    return <Routes><Route path="/verification/:token" element={<VerifyDocument />} /></Routes>;
+  }
 
   if (session === undefined) {
     if (pathname === '/') return <Welcome />;
@@ -82,7 +88,10 @@ export function App() {
         <Route element={admin ? <Outlet /> : <Navigate to={landing} replace />}>
           <Route path="/administration" element={<AdminDashboard onSessionExpired={signOut} />} />
           <Route path="/administration/centres" element={<AdminCenters onSessionExpired={signOut} />} />
+          <Route path="/administration/centres/:id/identite" element={<AdminCenterIdentity onSessionExpired={signOut} />} />
           <Route path="/administration/gestionnaires" element={<AdminManagers onSessionExpired={signOut} />} />
+          <Route path="/administration/documents" element={<AdminDocuments onSessionExpired={signOut} />} />
+          <Route path="/administration/documents/:id" element={<AdminDocumentDetail onSessionExpired={signOut} />} />
         </Route>
         <Route element={manager ? <Outlet /> : <Navigate to={landing} replace />}>
           <Route path="/gestionnaire" element={session && <Dashboard user={session.user} onSignedOut={signOut} manager />} />

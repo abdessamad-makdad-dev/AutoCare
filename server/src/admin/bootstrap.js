@@ -1,9 +1,8 @@
-import { createInterface } from 'node:readline/promises';
-import { Writable } from 'node:stream';
 import { pathToFileURL } from 'node:url';
 import mongoose from 'mongoose';
 import { isEmail, normalizeEmail } from '../auth/identity.js';
 import { hashPassword } from '../auth/password.js';
+import { interactiveTerminal } from '../auth/terminal.js';
 import { User } from '../models/user.js';
 import { cleanText } from './validation.js';
 
@@ -38,29 +37,7 @@ async function runBootstrap() {
   if (await User.exists({ role: 'admin' })) throw new BootstrapError('Un administrateur existe déjà.');
   console.log(`Initialisation du premier administrateur dans la base « ${mongoose.connection.name} ».`);
 
-  let hidden = false;
-  const output = new Writable({
-    write(chunk, _encoding, callback) {
-      if (hidden) callback();
-      else process.stdout.write(chunk, callback);
-    },
-  });
-  const terminal = createInterface({ input: process.stdin, output, terminal: true, historySize: 0 });
-  const abort = new AbortController();
-  terminal.on('SIGINT', () => abort.abort());
-  terminal.on('close', () => abort.abort());
-  const ask = (label) => terminal.question(label, { signal: abort.signal });
-  async function askPassword(label) {
-    process.stdout.write(label);
-    hidden = true;
-    try {
-      return await ask('');
-    } finally {
-      hidden = false;
-      process.stdout.write('\n');
-    }
-  }
-
+  const { ask, askPassword, close } = interactiveTerminal();
   try {
     const fullName = await ask('Nom complet : ');
     const email = await ask('Adresse e-mail : ');
@@ -70,7 +47,7 @@ async function runBootstrap() {
     await bootstrapAdmin({ fullName, email, password });
     console.log('Le premier administrateur a été créé.');
   } finally {
-    terminal.close();
+    close();
   }
 }
 

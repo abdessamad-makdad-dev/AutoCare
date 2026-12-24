@@ -1,4 +1,4 @@
-import { ArrowRight, Building2, CalendarCheck, CalendarDays, CarFront, CircleCheck, Clock, Wrench } from 'lucide-react';
+import { ArrowRight, Building2, CalendarCheck, CalendarDays, CarFront, CircleCheck, Clock, Handshake, KeyRound, Wrench } from 'lucide-react';
 import { Link } from 'react-router';
 import garageImage from '../assets/garage.jpg';
 import { bookingStatusLabel } from '../bookings/BookingTimeline.jsx';
@@ -35,7 +35,7 @@ function SmallAppointments({ items, empty }) {
 }
 
 function ClientOverview({ data, user }) {
-  const { next, active, recent } = data;
+  const { next, active, readyForPickup, recent } = data;
   return <>
     <section className="dashboard-hero" aria-label="Réserver une prestation">
       <img src={garageImage} alt="" />
@@ -46,6 +46,10 @@ function ClientOverview({ data, user }) {
       <Metric icon={CalendarCheck} label="Réservations" value={data.reservations} caption="Toutes prestations" />
     </dl>
     <div className="dashboard-columns">
+      {readyForPickup?.length > 0 && <section className="dashboard-panel dashboard-pickups">
+        <SectionTitle>Véhicules à récupérer</SectionTitle>
+        <SmallAppointments items={readyForPickup} />
+      </section>}
       <section className="dashboard-panel">
         <SectionTitle href="/mes-reservations" action="Tous les rendez-vous">Prochain rendez-vous</SectionTitle>
         {next ? <div className="dashboard-next">
@@ -72,11 +76,13 @@ function ManagerOverview({ data }) {
       <div><h2>{center.name}</h2><p>{center.city} · {new Date(`${today}T12:00:00Z`).toLocaleDateString('fr-FR', { dateStyle: 'full', timeZone: 'UTC' })}</p></div>
       <Link className="button primary" to="/gestionnaire/reservations">Gérer les réservations <ArrowRight size={18} aria-hidden="true" /></Link>
     </section>
-    <dl className="dashboard-metrics">
+    <dl className="dashboard-metrics dashboard-metrics-manager">
       <Metric icon={CalendarDays} label="Réservations du jour" value={counts.todayCount} caption="Créneaux du jour" />
       <Metric icon={CarFront} label="Véhicules attendus" value={counts.expected} caption="Confirmés aujourd’hui" />
       <Metric icon={Wrench} label="Interventions en cours" value={counts.underway} caption="De la réception au contrôle" />
       <Metric icon={CircleCheck} label="Prestations terminées" value={counts.completed} caption="Depuis l’ouverture du centre" />
+      <Metric icon={KeyRound} label="Véhicules à récupérer" value={counts.readyForPickup ?? 0} caption="Prêts au centre" />
+      <Metric icon={Handshake} label="Véhicules restitués" value={counts.returned ?? 0} caption="Remis aux clients" />
     </dl>
     <section className="dashboard-panel">
       <SectionTitle href="/gestionnaire/reservations" action="Toutes les réservations">Rendez-vous récents</SectionTitle>

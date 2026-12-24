@@ -4,6 +4,7 @@ import { canSignIn, roleOf } from './identity.js';
 export function sessionRequestPolicy({ allowedOrigins, sessions }) {
   return (request, response, next) => {
     response.set('Cache-Control', 'no-store');
+    response.set('Cross-Origin-Resource-Policy', 'same-origin');
     if (sessions.cookie.secure && !request.secure) {
       return response.status(403).json({ message: 'Une connexion HTTPS est requise.' });
     }

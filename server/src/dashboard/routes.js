@@ -7,20 +7,25 @@ import { Booking } from '../models/booking.js';
 import { ServiceCenter } from '../models/service-center.js';
 import { Vehicle } from '../models/vehicle.js';
 
+const underwayStatuses = ['vehicle_received', 'in_progress', 'quality_check'];
+const completedStatuses = ['completed', 'ready_for_pickup', 'vehicle_returned'];
+
 async function clientDashboard(owner) {
-  const underway = { owner, status: { $in: ['vehicle_received', 'in_progress', 'quality_check'] } };
   const now = new Date();
-  const [vehicles, reservations, next, active, recent] = await Promise.all([
+  const [vehicles, reservations, next, active, readyForPickup, recent] = await Promise.all([
     Vehicle.countDocuments({ owner }),
     Booking.countDocuments({ owner }),
     Booking.findOne({ owner, status: 'confirmed', startsAt: { $gte: now } }).sort({ startsAt: 1, _id: 1 }),
-    Booking.find(underway).sort({ startsAt: 1, _id: 1 }).limit(5),
-    Booking.find({ owner, $or: [{ status: 'completed' }, { status: 'confirmed', startsAt: { $lt: now } }] })
+    Booking.find({ owner, status: { $in: underwayStatuses } }).sort({ startsAt: 1, _id: 1 }).limit(5),
+    Booking.find({ owner, status: 'ready_for_pickup' }).sort({ startsAt: 1, _id: 1 }).limit(5),
+    Booking.find({ owner, $or: [{ status: { $in: ['completed', 'vehicle_returned'] } }, { status: 'confirmed', startsAt: { $lt: now } }] })
       .sort({ startsAt: -1, _id: -1 }).limit(5),
   ]);
   return {
     vehicles, reservations, next: next ? describeBooking(next) : null,
-    active: active.map((booking) => describeBooking(booking)), recent: recent.map((booking) => describeBooking(booking)),
+    active: active.map((booking) => describeBooking(booking)),
+    readyForPickup: readyForPickup.map((booking) => describeBooking(booking)),
+    recent: recent.map((booking) => describeBooking(booking)),
   };
 }
 
@@ -35,16 +40,21 @@ async function managerDashboard(center) {
         _id: null,
         todayCount: { $sum: { $cond: [todayMatch, 1, 0] } },
         expectedVehicles: { $addToSet: { $cond: [{ $and: [todayMatch, statusIs('confirmed')] }, '$vehicle', null] } },
-        underway: { $sum: { $cond: [{ $in: ['$status', ['vehicle_received', 'in_progress', 'quality_check']] }, 1, 0] } },
-        completed: { $sum: { $cond: [statusIs('completed'), 1, 0] } },
+        underway: { $sum: { $cond: [{ $in: ['$status', underwayStatuses] }, 1, 0] } },
+        completed: { $sum: { $cond: [{ $in: ['$status', completedStatuses] }, 1, 0] } },
+        readyForPickup: { $sum: { $cond: [statusIs('ready_for_pickup'), 1, 0] } },
+        returned: { $sum: { $cond: [statusIs('vehicle_returned'), 1, 0] } },
       } },
-      { $project: { _id: 0, todayCount: 1, expected: { $size: { $setDifference: ['$expectedVehicles', [null]] } }, underway: 1, completed: 1 } },
+      { $project: {
+        _id: 0, todayCount: 1, expected: { $size: { $setDifference: ['$expectedVehicles', [null]] } },
+        underway: 1, completed: 1, readyForPickup: 1, returned: 1,
+      } },
     ]),
     Booking.find({ center: center._id }).sort({ createdAt: -1, _id: -1 }).limit(8),
   ]);
   return {
     center: { name: center.name, city: center.city }, today,
-    counts: counts[0] ?? { todayCount: 0, expected: 0, underway: 0, completed: 0 },
+    counts: counts[0] ?? { todayCount: 0, expected: 0, underway: 0, completed: 0, readyForPickup: 0, returned: 0 },
     appointments: appointments.map((booking) => describeBooking(booking)),
   };
 }

@@ -43,7 +43,9 @@ test('administration AutoCare sur une base MongoDB isolée', async (t) => {
   });
   await Promise.all([Booking, ServiceCenter, User].map((model) => model.createIndexes()));
   const sessions = await createSessionConfig({ connection: mongoose.connection, secret: randomSecret(), secure: false });
-  server = createApp({ allowedOrigins: new Set([origin]), sessions, secure: false }).listen(0, '127.0.0.1');
+  let trackingTime;
+  server = createApp({ allowedOrigins: new Set([origin]), sessions, secure: false, bookingNow: () => trackingTime ?? Date.now() })
+    .listen(0, '127.0.0.1');
   await once(server, 'listening');
   const base = `http://127.0.0.1:${server.address().port}/api`;
 
@@ -272,6 +274,7 @@ test('administration AutoCare sur une base MongoDB isolée', async (t) => {
     managerCookie = cookieFrom(signedIn);
     assert.deepEqual((await json('manager/bookings', { cookie: managerCookie })).bookings.map(({ id }) => id), [secondBooking.id]);
     assert.equal((await send(`manager/bookings/${firstBooking.id}`, { cookie: managerCookie })).status, 404);
+    trackingTime = Date.parse(secondBooking.startsAt);
     assert.equal((await send(`manager/bookings/${secondBooking.id}/status`, {
       cookie: managerCookie, method: 'PATCH', body: { status: 'vehicle_received' },
     })).status, 200);

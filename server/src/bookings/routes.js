@@ -1,4 +1,5 @@
 import express, { Router } from 'express';
+import { vehicleDisplayName } from '../../../shared/vehicles.mjs';
 import { requireRole, requireUser, sessionRequestPolicy } from '../auth/request-policy.js';
 import { Booking } from '../models/booking.js';
 import { Service } from '../models/service.js';
@@ -148,7 +149,7 @@ export function createBookingRouter(config) {
           statusHistory: [confirmationEvent({ owner, changedAt, actorName: request.user.fullName })],
           notificationOutbox: [{ status: 'confirmed', changedAt }],
           durationMinutes: formula.durationMinutes, priceMad: formula.priceMad, demoPricing: service.demoPricing, demoCenter: center.demo,
-          vehicleName: `${vehicle.make} ${vehicle.model}`, vehiclePlate: vehicle.plate, serviceName: service.name, packageName: formula.name,
+          vehicleName: vehicleDisplayName(vehicle.make, vehicle.model), vehiclePlate: vehicle.plate, serviceName: service.name, packageName: formula.name,
           centerName: center.name, centerCity: center.city, centerAddress: center.address,
         });
         await deliverBookingNotifications(booking._id);
