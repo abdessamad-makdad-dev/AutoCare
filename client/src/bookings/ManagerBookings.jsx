@@ -19,6 +19,7 @@ export function ManagerBookings({ onSessionExpired }) {
         <h1>Réservations du centre</h1>
       </div>
       {data && <p className="booking-intro manager-center"><Building2 size={18} aria-hidden="true" /> {data.center.name} · {data.center.city}</p>}
+      {data?.readOnly && <p className="vehicle-notice">Centre désactivé. Les réservations sont en lecture seule.</p>}
       {!data && <CatalogState error={error} reload={reload} loading="Chargement des réservations du centre…" />}
       {data?.bookings.length === 0 && <p className="catalog-state" role="status">Aucune réservation pour ce centre.</p>}
       {data?.bookings.length > 0 && <BookingCards bookings={data.bookings} basePath={managerPath} />}
@@ -26,12 +27,12 @@ export function ManagerBookings({ onSessionExpired }) {
   );
 }
 
-function ManageBooking({ booking: initial, onSessionExpired }) {
+function ManageBooking({ booking: initial, readOnly, onSessionExpired }) {
   const [booking, setBooking] = useState(initial);
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
-  const next = nextBookingStage(booking.status);
+  const next = readOnly ? null : nextBookingStage(booking.status);
 
   async function advance() {
     if (pending || !next) return;
@@ -68,6 +69,7 @@ function ManageBooking({ booking: initial, onSessionExpired }) {
       <p className="booking-reference">Référence <strong>{booking.id.toUpperCase()}</strong></p>
       <BookingSummary booking={booking} />
       <BookingTimeline booking={booking} showActors />
+      {readOnly && <p className="vehicle-notice">Centre désactivé. Cette réservation est en lecture seule.</p>}
       {message && <p className="vehicle-notice" role="status">{message}</p>}
       {error && <p className="message-error" role="alert">{error}</p>}
       {next && <div className="booking-actions">
@@ -85,7 +87,7 @@ export function ManagerBookingDetails({ onSessionExpired }) {
   return (
     <div className="booking-page">
       <Link className="garage-return" to={managerPath}><ArrowLeft size={17} aria-hidden="true" /> Retour aux réservations du centre</Link>
-      {data ? <ManageBooking booking={data.booking} key={data.booking.id} onSessionExpired={onSessionExpired} /> : <>
+      {data ? <ManageBooking booking={data.booking} readOnly={data.readOnly} key={data.booking.id} onSessionExpired={onSessionExpired} /> : <>
         <h1>{error?.status === 404 ? 'Réservation introuvable' : 'Détail de la réservation'}</h1>
         <CatalogState error={error} reload={reload} loading="Chargement de la réservation…" />
       </>}

@@ -1,0 +1,108 @@
+.admin-page {
+  width: min(100%, 1120px);
+  min-width: 0;
+  align-self: start;
+  display: grid;
+  gap: 20px;
+}
+
+.admin-heading, .admin-overview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.admin-overview {
+  padding: clamp(20px, 4vw, 42px);
+  border: 1px solid #dce5ed;
+  border-radius: 24px;
+  background: linear-gradient(110deg, #edf2fa, var(--soft-green));
+}
+
+.admin-overview p { margin: 8px 0 0; color: var(--muted); }
+.admin-overview-icon {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  aspect-ratio: 1;
+  border-radius: 20px;
+  color: var(--primary);
+  background: white;
+}
+
+.admin-stats, .admin-shortcuts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 0; }
+.admin-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.admin-stats div, .admin-shortcuts a, .admin-table-wrap {
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: white;
+}
+.admin-stats div, .admin-shortcuts a { padding: clamp(14px, 2.5vw, 22px); }
+.admin-stats dt { color: var(--muted); font-size: .875rem; }
+.admin-stats dd { margin: 4px 0 0; color: var(--primary-dark); font-size: 1.8rem; font-weight: 800; }
+.admin-shortcuts a { display: flex; align-items: center; gap: 10px; font-weight: 700; text-decoration: none; }
+.admin-shortcuts a svg { flex: none; }
+.admin-shortcuts a svg:last-child { margin-inline-start: auto; }
+.admin-shortcuts a:hover { background: #f4f7fc; }
+
+.admin-page > p { margin: 0; }
+.admin-table-wrap { max-width: 100%; overflow-x: auto; }
+.admin-table { width: 100%; min-width: 690px; border-collapse: collapse; text-align: left; font-size: .875rem; }
+.admin-table th, .admin-table td { padding: 13px 16px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.admin-table thead th { color: var(--primary-dark); background: #f6f8fc; white-space: nowrap; }
+.admin-table tbody tr:last-child > * { border-bottom: 0; }
+.admin-table tbody th { min-width: 155px; color: var(--primary-dark); overflow-wrap: anywhere; }
+.admin-table small { display: block; margin-top: 3px; color: var(--muted); font-weight: 500; }
+.admin-table ul { margin: 0; padding: 0; list-style: none; }
+.admin-table li + li { margin-top: 6px; }
+.admin-status {
+  display: inline-block;
+  padding: 4px 9px;
+  border-radius: 999px;
+  color: #59440b;
+  background: #fff3d4;
+  font-weight: 700;
+  font-size: .75rem;
+}
+.admin-status-active { color: #225b41; background: var(--soft-green); }
+.admin-row-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.admin-row-actions .button { min-height: 40px; padding: 6px 12px; font-size: .8125rem; }
+
+.admin-dialog-wide { width: min(calc(100% - 28px), 620px); }
+.admin-dialog form { display: grid; gap: 14px; margin-top: 14px; }
+.admin-dialog p { margin: 0; }
+.admin-dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+.admin-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.admin-dialog select {
+  width: 100%;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid #d8dee8;
+  border-radius: 10px;
+  color: inherit;
+  background: #f8f9fc;
+  font: inherit;
+}
+.admin-dialog select[aria-invalid='true'] { border-color: var(--danger); }
+.admin-fieldset { min-width: 0; margin: 0; padding: 10px; border: 1px solid var(--line); border-radius: 12px; }
+.admin-fieldset legend { padding-inline: 5px; color: var(--primary-dark); font-size: .875rem; font-weight: 700; }
+.admin-checks { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: .875rem; }
+.admin-checks input { accent-color: var(--primary); }
+.admin-hours {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1.05fr) repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 6px;
+  font-size: .8125rem;
+}
+
+@media (max-width: 660px) {
+  .admin-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 440px) {
+  .admin-shortcuts, .admin-form-grid { grid-template-columns: minmax(0, 1fr); }
+  .admin-hours select { padding-inline: 4px; }
+}

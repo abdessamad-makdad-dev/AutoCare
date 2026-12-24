@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { requireUser, sessionRequestPolicy } from '../auth/request-policy.js';
+import { roleOf } from '../auth/identity.js';
 import { bookingDate, bookingTimeZone } from '../bookings/availability.js';
 import { describeBooking } from '../bookings/presentation.js';
 import { Booking } from '../models/booking.js';
@@ -52,8 +53,10 @@ export function createDashboardRouter(config) {
   const router = Router();
   router.use(config.sessions.middleware, requireUser, sessionRequestPolicy(config));
   router.get('/', async (request, response) => {
-    if (!request.user.managedCenter) return response.json(await clientDashboard(request.user._id));
-    const center = await ServiceCenter.findOne({ _id: request.user.managedCenter, active: true });
+    const role = roleOf(request.user);
+    if (role === 'client') return response.json(await clientDashboard(request.user._id));
+    if (role === 'admin') return response.status(403).json({ message: 'Utilisez la console d’administration.' });
+    const center = request.user.managedCenter && await ServiceCenter.findById(request.user.managedCenter);
     if (!center) return response.status(403).json({ message: 'Votre centre n’est pas disponible.' });
     response.json(await managerDashboard(center));
   });

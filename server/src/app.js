@@ -8,6 +8,7 @@ import { createManagerBookingRouter } from './bookings/manager-routes.js';
 import { createDashboardRouter } from './dashboard/routes.js';
 import { createNotificationRouter } from './notifications/routes.js';
 import { createAccountRouter } from './account/routes.js';
+import { createAdminRouter } from './admin/routes.js';
 
 export function createApp({ allowedOrigins, sessions, secure }) {
   const app = express();
@@ -35,6 +36,7 @@ export function createApp({ allowedOrigins, sessions, secure }) {
   app.use('/api/dashboard', createDashboardRouter({ allowedOrigins, sessions }));
   app.use('/api/notifications', createNotificationRouter({ allowedOrigins, sessions }));
   app.use('/api/account', createAccountRouter({ allowedOrigins, sessions }));
+  app.use('/api/admin', createAdminRouter({ allowedOrigins, sessions }));
   app.use((error, _request, response, next) => {
     if (response.headersSent) return next(error);
     response.set('Cache-Control', 'no-store');

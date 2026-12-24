@@ -1,4 +1,5 @@
 import { bookingStages } from '../../../shared/booking-status.mjs';
+import { managerAccounts } from '../auth/identity.js';
 import { Booking } from '../models/booking.js';
 import { Notification } from '../models/notification.js';
 import { ServiceCenter } from '../models/service-center.js';
@@ -24,7 +25,10 @@ async function deliverEvent(booking, event) {
     title: bookingStages.find((stage) => stage.status === status).label, message: messages[status](booking),
   }] : [];
   if (status === 'confirmed' && await ServiceCenter.exists({ _id: booking.center, active: true })) {
-    const managers = await User.find({ managedCenter: booking.center, createdAt: { $lte: changedAt }, 'notificationPreferences.booking': { $ne: false } }).select('_id').lean();
+    const managers = await User.find({
+      ...managerAccounts, managedCenter: booking.center, active: { $ne: false }, activationRequired: { $ne: true },
+      createdAt: { $lte: changedAt }, 'notificationPreferences.booking': { $ne: false },
+    }).select('_id').lean();
     for (const manager of managers) {
       destinations.push({ ...shared, recipient: manager._id, managerCenter: booking.center,
         title: 'Nouvelle réservation', message: `${booking.serviceName} · ${booking.vehicleName} (${booking.vehiclePlate}).` });

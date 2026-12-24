@@ -20,7 +20,8 @@ export async function createDemoManager(centerSlug, email) {
 
   try {
     const user = await User.create({
-      fullName: 'Gestionnaire de démonstration', email: normalized, managedCenter: center._id, passwordHash: await hashPassword(password),
+      fullName: 'Gestionnaire de démonstration', email: normalized, role: 'manager', managedCenter: center._id,
+      passwordHash: await hashPassword(password),
     });
     return { id: user.id, email: normalized, password, centerName: center.name };
   } catch (error) {

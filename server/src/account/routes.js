@@ -1,6 +1,6 @@
 import express, { Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
-import { isEmail, normalizeEmail, publicUser } from '../auth/identity.js';
+import { credentialsScope, isEmail, normalizeEmail, publicUser, roleOf } from '../auth/identity.js';
 import { hashPassword, verifyPassword } from '../auth/password.js';
 import { requireUser, sessionRequestPolicy } from '../auth/request-policy.js';
 import { signIn } from '../auth/session.js';
@@ -20,13 +20,8 @@ function passwordInput(value) {
   return typeof value === 'string' && value.length > 0 && value.length <= 128;
 }
 
-function credentialsScope(user) {
-  // Older user documents and sessions both start at version zero.
-  return { _id: user._id, credentialVersion: user.credentialVersion === 0 ? { $in: [0, null] } : user.credentialVersion };
-}
-
 function preferences(user) {
-  return { booking: user.notificationPreferences.booking, ...(user.managedCenter ? {} : { tracking: user.notificationPreferences.tracking }) };
+  return { booking: user.notificationPreferences.booking, ...(roleOf(user) === 'manager' ? {} : { tracking: user.notificationPreferences.tracking }) };
 }
 
 async function checkPassword(user, password) {
@@ -46,7 +41,8 @@ export function createAccountRouter(config) {
 
   router.get('/', async (request, response) => {
     const user = request.user;
-    const center = user.managedCenter ? await ServiceCenter.findById(user.managedCenter).select('name city active') : null;
+    const center = roleOf(user) === 'manager' && user.managedCenter
+      ? await ServiceCenter.findById(user.managedCenter).select('name city active') : null;
     response.json({ profile: { ...publicUser(user), center: center ? { name: center.name, city: center.city, active: center.active } : null, preferences: preferences(user) } });
   });
 
@@ -81,7 +77,7 @@ export function createAccountRouter(config) {
       return response.status(409).json({ message: 'Cette adresse e-mail est déjà utilisée.', fields: { email: 'Choisissez une autre adresse e-mail.' } });
     }
     if (!updated) return response.status(409).json(changed);
-    if (changes.email) await signIn(request, updated.id, updated.credentialVersion);
+    if (changes.email) await signIn(request, updated);
     response.json({ user: publicUser(updated), expiresAt: request.session.expiresAt });
   });
 
@@ -97,13 +93,13 @@ export function createAccountRouter(config) {
       $set: { passwordHash }, $inc: { credentialVersion: 1 },
     }, { returnDocument: 'after' });
     if (!updated) return response.status(409).json(changed);
-    await signIn(request, updated.id, updated.credentialVersion);
+    await signIn(request, updated);
     response.json({ user: publicUser(updated), expiresAt: request.session.expiresAt });
   });
 
   router.patch('/preferences', writeLimit, async (request, response) => {
     const { body, user } = request;
-    const keys = user.managedCenter ? ['booking'] : ['booking', 'tracking'];
+    const keys = roleOf(user) === 'manager' ? ['booking'] : ['booking', 'tracking'];
     if (!validFields(body, keys) || Object.values(body).some((value) => typeof value !== 'boolean')) return response.status(400).json(invalid);
     const changes = Object.fromEntries(Object.entries(body).map(([key, value]) => [`notificationPreferences.${key}`, value]));
     const updated = await User.findOneAndUpdate(credentialsScope(user), { $set: changes }, { returnDocument: 'after', runValidators: true });

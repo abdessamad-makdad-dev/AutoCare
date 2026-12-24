@@ -5,7 +5,7 @@ import { apiRequest } from '../api.js';
 
 const dateFormatter = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Casablanca' });
 
-export function useNotifications(open, onSessionExpired) {
+export function useNotifications(open, onSessionExpired, enabled = true) {
   const [count, setCount] = useState(null);
   const [items, setItems] = useState(null);
   const [error, setError] = useState('');
@@ -30,6 +30,7 @@ export function useNotifications(open, onSessionExpired) {
   }, [open, onSessionExpired]);
 
   useEffect(() => {
+    if (!enabled) return;
     void refresh();
     function refreshVisible() {
       if (!document.hidden) void refresh();
@@ -41,7 +42,7 @@ export function useNotifications(open, onSessionExpired) {
       document.removeEventListener('visibilitychange', refreshVisible);
       controller.current?.abort();
     };
-  }, [refresh]);
+  }, [enabled, refresh]);
 
   async function markRead(id) {
     if (pending) return;

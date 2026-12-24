@@ -1,5 +1,6 @@
 import MongoStore from 'connect-mongo';
 import session from 'express-session';
+import { roleOf } from './identity.js';
 
 const sessionDuration = 8 * 60 * 60 * 1000;
 
@@ -29,10 +30,11 @@ export async function createSessionConfig({ connection, secret, secure }) {
   };
 }
 
-export async function signIn(request, userId, credentialVersion = 0) {
+export async function signIn(request, user) {
   await new Promise((resolve, reject) => request.session.regenerate((error) => error ? reject(error) : resolve()));
-  request.session.userId = userId.toString();
-  request.session.credentialVersion = credentialVersion;
+  request.session.userId = user.id;
+  request.session.credentialVersion = user.credentialVersion;
+  request.session.role = roleOf(user);
   request.session.expiresAt = Date.now() + sessionDuration;
   await new Promise((resolve, reject) => request.session.save((error) => error ? reject(error) : resolve()));
 }

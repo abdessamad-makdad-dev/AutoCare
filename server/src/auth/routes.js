@@ -4,7 +4,8 @@ import { User } from '../models/user.js';
 import { hashPassword, verifyPassword } from './password.js';
 import { signIn } from './session.js';
 import { requireUser, sessionRequestPolicy } from './request-policy.js';
-import { isEmail, normalizeEmail, publicUser } from './identity.js';
+import { canSignIn, isEmail, normalizeEmail, publicUser } from './identity.js';
+import { activateManager } from './manager-activation.js';
 
 const credentialsError = 'Adresse e-mail ou mot de passe incorrect.';
 
@@ -43,6 +44,7 @@ export function createAuthRouter({ allowedOrigins, sessions }) {
   const router = Router();
   const loginLimit = limitAttempts(8, 'Trop de tentatives de connexion. Réessayez dans 15 minutes.');
   const registerLimit = limitAttempts(8, 'Trop de tentatives d’inscription. Réessayez dans 15 minutes.');
+  const activationLimit = limitAttempts(12, 'Trop de tentatives d’activation. Réessayez dans 15 minutes.');
 
   router.use(sessionRequestPolicy({ allowedOrigins, sessions }));
 
@@ -54,7 +56,7 @@ export function createAuthRouter({ allowedOrigins, sessions }) {
 
     let user;
     try {
-      user = await User.create({ fullName, email, passwordHash: await hashPassword(password) });
+      user = await User.create({ fullName, email, role: 'client', passwordHash: await hashPassword(password) });
     } catch (error) {
       if (error.code !== 11000) throw error;
       return response.status(409).json({
@@ -63,7 +65,7 @@ export function createAuthRouter({ allowedOrigins, sessions }) {
       });
     }
 
-    await signIn(request, user.id, user.credentialVersion);
+    await signIn(request, user);
     response.status(201).json({ user: publicUser(user), expiresAt: request.session.expiresAt });
   });
 
@@ -74,13 +76,15 @@ export function createAuthRouter({ allowedOrigins, sessions }) {
     }
 
     const user = await User.findOne({ email }).select('+passwordHash');
-    if (!(await verifyPassword(password, user?.passwordHash)) || !user) {
+    if (!(await verifyPassword(password, user?.passwordHash)) || !canSignIn(user)) {
       return response.status(401).json({ message: credentialsError });
     }
 
-    await signIn(request, user.id, user.credentialVersion);
+    await signIn(request, user);
     response.json({ user: publicUser(user), expiresAt: request.session.expiresAt });
   });
+
+  router.post('/activate-manager', activationLimit, activateManager);
 
   router.get('/me', sessions.middleware, requireUser, (request, response) => {
     response.json({ user: publicUser(request.user), expiresAt: request.session.expiresAt });
